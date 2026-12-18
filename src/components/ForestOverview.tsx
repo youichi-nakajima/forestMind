@@ -11,7 +11,14 @@ import { parseForestMindLink } from '../utils/nodeLinks';
 import { getNodePlainText, nodeMatchesKeyword } from '../utils/treeUtils';
 import { normalizeWorkspacePathKey } from '../utils/workspaceStorage';
 import type { ForestGraphNode } from '../utils/forestGraph';
+import {
+  extractForestTasks,
+  summarizeForestTasks,
+  type ForestTaskItem,
+  type TaskNodePatch,
+} from '../utils/forestTasks';
 import { ForestGraphView } from './ForestGraphView';
+import { ForestTasksView } from './ForestTasksView';
 import {
   Trees,
   Search,
@@ -28,6 +35,7 @@ import {
   LayoutGrid,
   Network,
   Trash2,
+  CheckSquare,
 } from 'lucide-react';
 
 interface ForestOverviewProps {
@@ -36,8 +44,8 @@ interface ForestOverviewProps {
   onSelectTabAndNode: (tabId: string, nodeId?: string) => void;
   onNewTab: () => void;
   onCloseOverview: () => void;
-  viewMode?: 'cards' | 'graph';
-  onViewModeChange?: (mode: 'cards' | 'graph') => void;
+  viewMode?: 'cards' | 'graph' | 'tasks';
+  onViewModeChange?: (mode: 'cards' | 'graph' | 'tasks') => void;
   graphScope?: 'all' | 'related';
   onGraphScopeChange?: (scope: 'all' | 'related') => void;
   graphScopeFocusNodeId?: string | null;
@@ -55,6 +63,7 @@ interface ForestOverviewProps {
   onClearActiveForestFolder?: () => void;
   onOpenScannedMap?: (map: FreeMindMap, title: string, nodeId: string, filePath?: string) => void;
   onTrashMapFile?: (target: { filePath: string; title: string; backlinkCount?: number }) => void;
+  onUpdateTask?: (task: ForestTaskItem, patch: TaskNodePatch) => Promise<boolean> | boolean;
 }
 
 interface MapStats {
@@ -134,13 +143,31 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
   onClearActiveForestFolder,
   onOpenScannedMap,
   onTrashMapFile,
+  onUpdateTask,
 }) => {
   const [globalQuery, setGlobalQuery] = useState('');
-  const [internalViewMode, setInternalViewMode] = useState<'cards' | 'graph'>('cards');
+  const [internalViewMode, setInternalViewMode] = useState<'cards' | 'graph' | 'tasks'>('cards');
   const viewMode = controlledViewMode ?? internalViewMode;
-  const setViewMode = (mode: 'cards' | 'graph') => {
+  const setViewMode = (mode: 'cards' | 'graph' | 'tasks') => {
     setInternalViewMode(mode);
     onViewModeChange?.(mode);
+  };
+
+  const incompleteTaskCount = useMemo(() => {
+    const tasks = extractForestTasks(tabs, activeForestFolder);
+    return summarizeForestTasks(tasks).incomplete;
+  }, [tabs, activeForestFolder]);
+
+  const handleOpenTask = (task: ForestTaskItem) => {
+    if (task.tabId) {
+      onSelectTabAndNode(task.tabId, task.nodeId);
+      onCloseOverview();
+      return;
+    }
+    if (onOpenScannedMap) {
+      onOpenScannedMap(task.mapRef, task.mapTitle, task.nodeId, task.filePath);
+      onCloseOverview();
+    }
   };
 
   const handleOpenGraphNode = (graphNode: ForestGraphNode) => {
@@ -292,8 +319,12 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
     Boolean(onPickAndAddForestFolder) || forestFolders.length > 0 || recentFiles.length > 0;
 
   return (
-    <div className={`forest-overview-overlay ${viewMode === 'graph' ? 'graph-mode' : ''}`}>
-      <div className={`forest-overview-container ${viewMode === 'graph' ? 'graph-mode' : ''}`}>
+    <div
+      className={`forest-overview-overlay ${viewMode === 'graph' ? 'graph-mode' : ''} ${viewMode === 'tasks' ? 'tasks-mode' : ''}`}
+    >
+      <div
+        className={`forest-overview-container ${viewMode === 'graph' ? 'graph-mode' : ''} ${viewMode === 'tasks' ? 'tasks-mode' : ''}`}
+      >
         {/* Header */}
         <div className="forest-header">
           <div className="forest-title-group">
@@ -325,6 +356,19 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                 <Network size={14} />
                 <span>俯瞰表示</span>
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'tasks'}
+                className={`forest-view-toggle-btn ${viewMode === 'tasks' ? 'active' : ''}`}
+                onClick={() => setViewMode('tasks')}
+              >
+                <CheckSquare size={14} />
+                <span>タスク一覧</span>
+                {incompleteTaskCount > 0 && (
+                  <span className="forest-view-badge">{incompleteTaskCount}</span>
+                )}
+              </button>
             </div>
             <button className="toolbar-btn secondary" onClick={onCloseOverview}>
               マップ編集に戻る
@@ -344,6 +388,17 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
             onClearActiveForestFolder={onClearActiveForestFolder}
             onOpenNode={handleOpenGraphNode}
             onTrashMapFile={onTrashMapFile}
+          />
+        ) : viewMode === 'tasks' ? (
+          <ForestTasksView
+            tabs={tabs}
+            activeForestFolder={activeForestFolder}
+            forestFolders={forestFolders}
+            isScanningForestFolder={isScanningForestFolder}
+            onSelectForestFolder={onSelectForestFolder}
+            onClearActiveForestFolder={onClearActiveForestFolder}
+            onOpenTask={handleOpenTask}
+            onUpdateTask={onUpdateTask}
           />
         ) : (
           <>

@@ -1,6 +1,12 @@
 import React from 'react';
-import { Eraser, Palette, Smile, Tag, X } from 'lucide-react';
+import { Calendar, Eraser, Palette, Smile, Tag, X } from 'lucide-react';
 import type { FreeMindNode } from '../types/freemind';
+import {
+  addDaysToLocalDate,
+  formatLocalDateYmd,
+  parseDueDateYmd,
+  TASK_DUE_DATE_ATTR,
+} from '../utils/forestTasks';
 import {
   findMatchingColorPreset,
   QUICK_ATTRIBUTE_GROUPS,
@@ -18,6 +24,7 @@ interface QuickStylePaletteProps {
   onToggleIcon: (builtin: string) => void;
   onClearIcons: () => void;
   onToggleAttribute: (name: string, value: string) => void;
+  onSetDueDate?: (dueDate: string | null) => void;
   onClose: () => void;
 }
 
@@ -30,6 +37,7 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
   onToggleIcon,
   onClearIcons,
   onToggleAttribute,
+  onSetDueDate,
   onClose,
 }) => {
   if (!isOpen) return null;
@@ -201,6 +209,72 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Due Date Row */}
+      {onSetDueDate && (() => {
+        const now = new Date();
+        const todayYmd = formatLocalDateYmd(now);
+        const tomorrowYmd = addDaysToLocalDate(now, 1);
+        const nextWeekYmd = addDaysToLocalDate(now, 7);
+
+        const selectedDueDates = selectedNodes.map(n => {
+          const raw = n.attributes.find(a => a.name === TASK_DUE_DATE_ATTR)?.value ?? '';
+          return parseDueDateYmd(raw)?.normalized ?? '';
+        });
+        const sharedDueDate =
+          hasSelection &&
+          selectedDueDates.every(d => d !== '' && d === selectedDueDates[0])
+            ? selectedDueDates[0]
+            : '';
+
+        const quickDueChoices = [
+          { label: '今日', value: todayYmd },
+          { label: '明日', value: tomorrowYmd },
+          { label: '+7日', value: nextWeekYmd },
+        ];
+
+        return (
+          <div className="quick-palette-row">
+            <span className="quick-palette-row-label">
+              <Calendar size={12} />
+              <span>期限</span>
+            </span>
+            <div className="quick-palette-items quick-due-items">
+              {quickDueChoices.map(choice => (
+                <button
+                  key={choice.label}
+                  type="button"
+                  disabled={!hasSelection}
+                  className={`quick-due-btn ${sharedDueDate === choice.value ? 'active' : ''}`}
+                  title={`期限を ${choice.value} に設定`}
+                  onClick={() => onSetDueDate(choice.value)}
+                >
+                  {choice.label}
+                </button>
+              ))}
+              <input
+                type="date"
+                className="quick-due-input"
+                aria-label="期限日"
+                disabled={!hasSelection}
+                value={sharedDueDate}
+                onChange={e => onSetDueDate(e.target.value || null)}
+              />
+              <button
+                type="button"
+                disabled={!hasSelection || selectedDueDates.every(d => d === '')}
+                className="quick-clear-btn"
+                aria-label="期限をクリア"
+                title="期限をクリア"
+                onClick={() => onSetDueDate(null)}
+              >
+                <Eraser size={12} />
+                <span>クリア</span>
+              </button>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

@@ -3,6 +3,7 @@ import { FreeMindNode, NodeStyle, FreeMindMap } from '../types/freemind';
 import { CLOUD_PALETTE } from '../utils/layout';
 import { noteHtmlToPlainText, plainTextToNoteHtml } from '../utils/noteRenderer';
 import { NODE_ICONS } from '../utils/quickStyle';
+import { formatLocalDateYmd, parseDueDateYmd, TASK_DUE_DATE_ATTR } from '../utils/forestTasks';
 import {
   Palette,
   Type,
@@ -15,6 +16,7 @@ import {
   Trash2,
   Cloud,
   MoveRight,
+  Calendar,
 } from 'lucide-react';
 
 interface NodePropertiesPanelProps {
@@ -72,6 +74,37 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
   const handleDeleteAttribute = (index: number) => {
     const newAttrs = node.attributes.filter((_, i) => i !== index);
     onUpdate({ attributes: newAttrs });
+  };
+
+  const rawDueDateAttr = node.attributes.find(a => a.name === TASK_DUE_DATE_ATTR)?.value ?? '';
+  const normalizedDueDate = parseDueDateYmd(rawDueDateAttr)?.normalized ?? '';
+
+  const handleSetDueDate = (nextDue: string) => {
+    const trimmed = nextDue.trim();
+    const withoutDue = node.attributes.filter(a => a.name !== TASK_DUE_DATE_ATTR);
+    if (!trimmed) {
+      if (withoutDue.length !== node.attributes.length) {
+        onUpdate({ attributes: withoutDue });
+      }
+      return;
+    }
+    const normalized = parseDueDateYmd(trimmed)?.normalized ?? trimmed;
+    const existingIdx = node.attributes.findIndex(a => a.name === TASK_DUE_DATE_ATTR);
+    if (existingIdx !== -1) {
+      const updated = [];
+      let replaced = false;
+      for (const attr of node.attributes) {
+        if (attr.name !== TASK_DUE_DATE_ATTR) {
+          updated.push(attr);
+        } else if (!replaced) {
+          updated.push({ name: TASK_DUE_DATE_ATTR, value: normalized });
+          replaced = true;
+        }
+      }
+      onUpdate({ attributes: updated });
+    } else {
+      onUpdate({ attributes: [...node.attributes, { name: TASK_DUE_DATE_ATTR, value: normalized }] });
+    }
   };
 
   return (
@@ -384,6 +417,41 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        {/* Due Date (FreeMind standard attribute: 期限) */}
+        <div className="form-group">
+          <label className="form-label" htmlFor="node-prop-due-date">
+            <Calendar size={14} />
+            <span>期限 (Due Date)</span>
+          </label>
+          <div className="prop-due-row">
+            <input
+              id="node-prop-due-date"
+              type="date"
+              className="form-input prop-due-input"
+              aria-label="期限 (Due Date)"
+              value={normalizedDueDate}
+              onChange={e => handleSetDueDate(e.target.value)}
+            />
+            <button
+              type="button"
+              className="prop-due-btn"
+              onClick={() => handleSetDueDate(formatLocalDateYmd(new Date()))}
+              title="今日の日付を設定"
+            >
+              今日
+            </button>
+            <button
+              type="button"
+              className="prop-due-btn"
+              disabled={!rawDueDateAttr}
+              onClick={() => handleSetDueDate('')}
+              title="期限をクリア"
+            >
+              クリア
+            </button>
           </div>
         </div>
 

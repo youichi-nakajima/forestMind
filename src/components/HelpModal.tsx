@@ -35,6 +35,10 @@ const SHORTCUT_GROUPS = [
         key: '森林ビュー / 俯瞰表示 (Ctrl + Shift + G)',
         desc: '森フォルダ管理・最近使ったファイル・樹形＆季節カラーの俯瞰表示を開閉',
       },
+      {
+        key: 'Ctrl + Shift + T',
+        desc: '森横断タスク一覧（リスト / ボード表示・期限管理）を開閉',
+      },
     ],
   },
   {
@@ -57,7 +61,7 @@ const SHORTCUT_GROUPS = [
       { key: '0', desc: '選択ノードの配色をクリア' },
       { key: 'Alt + 1 〜 9', desc: 'FreeMind 組み込みアイコンをトグル' },
       { key: 'Alt + 0', desc: '選択ノードのアイコンをすべてクリア' },
-      { key: 'Q / Ctrl + K', desc: 'クイック装飾パレットの表示 / 非表示' },
+      { key: 'Q / Ctrl + K', desc: 'クイック装飾パレット（色・アイコン・属性・期限）の表示 / 非表示' },
       { key: 'Ctrl + クリック', desc: '複数ノードを追加選択 / 選択解除' },
     ],
   },

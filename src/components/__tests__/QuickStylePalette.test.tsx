@@ -129,4 +129,30 @@ describe('QuickStylePalette', () => {
     expect(props.onToggleAttribute).toHaveBeenCalledWith('ステータス', '進行中');
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('triggers onSetDueDate for quick preset and date input when provided', async () => {
+    const onSetDueDate = vi.fn();
+    await renderPalette({ onSetDueDate });
+
+    const todayBtn = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button.quick-due-btn')
+    ).find(b => b.textContent === '今日');
+    const dueInput = container.querySelector<HTMLInputElement>('input[aria-label="期限日"]');
+    expect(todayBtn).toBeTruthy();
+    expect(dueInput).toBeTruthy();
+
+    await act(async () => {
+      todayBtn?.click();
+    });
+    expect(onSetDueDate).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+
+    await act(async () => {
+      if (dueInput) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+        setter?.call(dueInput, '2026-12-31');
+        dueInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    expect(onSetDueDate).toHaveBeenCalledWith('2026-12-31');
+  });
 });

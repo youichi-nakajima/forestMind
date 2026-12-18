@@ -2,17 +2,20 @@ import { describe, it, expect } from 'vitest';
 import { parseFreeMindXml } from '../../parser/freemindParser';
 import { serializeFreeMindXml } from '../../parser/freemindSerializer';
 import type { FreeMindMap, FreeMindNode } from '../../types/freemind';
+import { formatLocalDateYmd, addDaysToLocalDate } from '../forestTasks';
 import {
   applyQuickColorToNodes,
   clearColorOnNodes,
   clearIconsOnNodes,
   contrastRatio,
   findMatchingColorPreset,
+  getAttributeTone,
   getDigitFromKeyboardEvent,
   NODE_ICONS,
   QUICK_COLOR_PRESETS,
   QUICK_ICON_PRESETS,
   resolveNodeDisplayColors,
+  setAttributeOnNodes,
   toggleAttributeOnNodes,
   toggleIconOnNodes,
 } from '../quickStyle';
@@ -168,5 +171,30 @@ describe('quickStyle utilities', () => {
     expect(parsedChild.color).toBe(QUICK_COLOR_PRESETS[2].color);
     expect(parsedChild.icons).toEqual([{ builtin: 'button_ok' }]);
     expect(parsedChild.attributes).toEqual([{ name: 'ステータス', value: '完了' }]);
+  });
+
+  it('sets, deduplicates, clears attributes and resolves due-date tones', () => {
+    const a = makeNode('a', 'A');
+    const b = makeNode('b', 'B');
+    a.attributes = [
+      { name: '期限', value: '2026-01-01' },
+      { name: '期限', value: '2026-01-02' },
+    ];
+
+    expect(setAttributeOnNodes([a, b], '期限', '2026-12-20')).toBe(true);
+    expect(a.attributes).toEqual([{ name: '期限', value: '2026-12-20' }]);
+    expect(b.attributes).toEqual([{ name: '期限', value: '2026-12-20' }]);
+    expect(setAttributeOnNodes([a, b], '期限', '2026-12-20')).toBe(false);
+
+    expect(setAttributeOnNodes([a, b], '期限', null)).toBe(true);
+    expect(a.attributes).toEqual([]);
+    expect(b.attributes).toEqual([]);
+
+    const now = new Date();
+    expect(getAttributeTone('期限', addDaysToLocalDate(now, -1))).toBe('rose');
+    expect(getAttributeTone('期限', formatLocalDateYmd(now))).toBe('amber');
+    expect(getAttributeTone('期限', addDaysToLocalDate(now, 3))).toBe('amber');
+    expect(getAttributeTone('期限', addDaysToLocalDate(now, 20))).toBe('sky');
+    expect(getAttributeTone('期限', 'invalid')).toBe('slate');
   });
 });

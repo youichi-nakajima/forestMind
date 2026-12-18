@@ -577,7 +577,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onClick={onTogglePresentation}
           >
             <PlayCircle size={15} className="presentation-btn-icon" />
-            <span>思考再生 (F5)</span>
+            <span>思考再生</span>
           </button>
         </div>
       )}

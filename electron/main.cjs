@@ -299,7 +299,7 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('file:save', (_event, filePath, content) => {
+  ipcMain.handle('file:save', (_event, filePath, content, options) => {
     if (typeof content !== 'string' || !isWriteAllowed(filePath)) {
       return {
         ok: false,
@@ -309,9 +309,11 @@ app.whenReady().then(() => {
     }
     try {
       fs.writeFileSync(filePath, content, 'utf8');
-      settingsStore?.saveLastUsedDir(path.dirname(filePath));
-      settingsStore?.addRecentFile(filePath);
-      return { ok: true, filePath };
+      if (!options?.skipWorkspaceTracking) {
+        settingsStore?.saveLastUsedDir(path.dirname(filePath));
+        settingsStore?.addRecentFile(filePath);
+      }
+      return { ok: true, filePath, modifiedTimeMs: Date.now() };
     } catch (err) {
       return {
         ok: false,
@@ -498,6 +500,9 @@ app.whenReady().then(() => {
     }
     try {
       const result = await scanMmDirectory(resolved);
+      for (const file of result.files) {
+        allowWriteIfMm(file.filePath);
+      }
       const state = settingsStore?.saveLastScannedFolder(resolved) || currentState;
       return { ok: true, result, state };
     } catch (err) {

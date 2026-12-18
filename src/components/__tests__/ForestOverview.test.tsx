@@ -476,4 +476,79 @@ describe('ForestOverview', () => {
     });
     expect(container.querySelector('.inspector-trash-btn')).toBeNull();
   });
+
+  it('displays タスク一覧 tab with incomplete count badge and switches to ForestTasksView', async () => {
+    const taskMap: FreeMindMap = {
+      version: '1.0.1',
+      root: {
+        id: 'ID_TASK_ROOT',
+        text: 'Task Map',
+        icons: [],
+        attributes: [],
+        arrowLinks: [],
+        hooks: [],
+        children: [
+          {
+            id: 'ID_TASK_1',
+            text: 'Cross Forest Task',
+            icons: [],
+            attributes: [
+              { name: 'ステータス', value: '進行中' },
+              { name: '優先度', value: '高' },
+            ],
+            arrowLinks: [],
+            hooks: [],
+            children: [],
+          },
+        ],
+      },
+    };
+    const onSelectTabAndNode = vi.fn();
+    const onCloseOverview = vi.fn();
+    const onUpdateTask = vi.fn().mockResolvedValue(true);
+
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(
+        <ForestOverview
+          tabs={[
+            {
+              id: 'tab_task',
+              title: 'Task Map',
+              map: taskMap,
+              past: [],
+              future: [],
+              selectedNodeId: 'ID_TASK_ROOT',
+            },
+          ]}
+          activeTabId="tab_task"
+          onSelectTabAndNode={onSelectTabAndNode}
+          onNewTab={vi.fn()}
+          onCloseOverview={onCloseOverview}
+          onUpdateTask={onUpdateTask}
+        />
+      );
+    });
+
+    const tasksTabBtn = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.forest-view-toggle-btn')
+    ).find(b => b.textContent?.includes('タスク一覧'));
+    expect(tasksTabBtn?.textContent).toContain('1');
+
+    await act(async () => {
+      tasksTabBtn?.click();
+    });
+
+    expect(container.querySelector('.forest-tasks-shell')).not.toBeNull();
+    expect(container.textContent).toContain('Cross Forest Task');
+
+    const openBtn = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Cross Forest Task をマップで開く"]'
+    );
+    await act(async () => {
+      openBtn?.click();
+    });
+    expect(onSelectTabAndNode).toHaveBeenCalledWith('tab_task', 'ID_TASK_1');
+    expect(onCloseOverview).toHaveBeenCalledTimes(1);
+  });
 });

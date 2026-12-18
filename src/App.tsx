@@ -34,7 +34,13 @@ import {
   type PortalOpenTarget,
   type ResolvedPortalPreview,
 } from './utils/portalNodes';
-import { getNodePlainText, sanitizeDownloadFileName } from './utils/treeUtils';
+import { cloneMindMap, getNodePlainText, sanitizeDownloadFileName } from './utils/treeUtils';
+import {
+  applyTaskPatchToNode,
+  TASK_DUE_DATE_ATTR,
+  type ForestTaskItem,
+  type TaskNodePatch,
+} from './utils/forestTasks';
 import {
   buildSplitMapFromBranch,
   computeRelativeMmLink,
@@ -60,6 +66,7 @@ import {
   clearIconsOnNodes,
   QUICK_COLOR_PRESETS,
   QUICK_ICON_PRESETS,
+  setAttributeOnNodes,
   toggleAttributeOnNodes,
   toggleIconOnNodes,
   type QuickColorPreset,
@@ -99,6 +106,7 @@ export const App: React.FC = () => {
     foldAll,
     updateNodeProperties,
     batchUpdateNodes,
+    updateNodeInTab,
     moveNode,
     copyNode,
     cutNode,
@@ -130,7 +138,7 @@ export const App: React.FC = () => {
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isPropertiesOpen, setIsPropertiesOpen] = useState(true);
   const [isForestViewOpen, setIsForestViewOpen] = useState(false);
-  const [forestViewMode, setForestViewMode] = useState<'cards' | 'graph'>('cards');
+  const [forestViewMode, setForestViewMode] = useState<'cards' | 'graph' | 'tasks'>('cards');
   const [graphScope, setGraphScope] = useState<'all' | 'related'>('all');
   const [graphScopeRootTabId, setGraphScopeRootTabId] = useState<string | null>(null);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
@@ -171,6 +179,7 @@ export const App: React.FC = () => {
     addForestFolder,
     removeForestFolder,
     removeFileFromActiveForestFolder,
+    updateFileInActiveForestFolder,
     scanForestFolder,
     clearActiveForestFolder,
   } = useWorkspace();
@@ -698,6 +707,19 @@ export const App: React.FC = () => {
       );
     },
     [effectiveSelectedNodeIds, batchUpdateNodes]
+  );
+
+  const handleQuickSetDueDate = useCallback(
+    (dueDate: string | null) => {
+      if (effectiveSelectedNodeIds.length === 0) return;
+      const changed = batchUpdateNodes(effectiveSelectedNodeIds, nodes =>
+        setAttributeOnNodes(nodes, TASK_DUE_DATE_ATTR, dueDate)
+      );
+      if (changed) {
+        showToast(dueDate ? `📅 期限を ${dueDate} に設定しました` : '📅 期限をクリアしました');
+      }
+    },
+    [effectiveSelectedNodeIds, batchUpdateNodes, showToast]
   );
 
   // Find currently selected node object
@@ -1568,6 +1590,72 @@ export const App: React.FC = () => {
     });
   }, [forestViewMode]);
 
+  const handleToggleForestTasks = useCallback(() => {
+    setIsForestViewOpen(prev => {
+      if (prev && forestViewMode === 'tasks') return false;
+      setGraphScope('all');
+      setGraphScopeRootTabId(null);
+      setForestViewMode('tasks');
+      return true;
+    });
+  }, [forestViewMode]);
+
+  const handleUpdateForestTask = useCallback(
+    async (task: ForestTaskItem, patch: TaskNodePatch): Promise<boolean> => {
+      const openTab =
+        (task.tabId ? tabsRef.current.find(t => t.id === task.tabId) : undefined) ||
+        (task.filePath
+          ? tabsRef.current.find(
+              t =>
+                t.filePath &&
+                normalizePathForCompare(t.filePath) === normalizePathForCompare(task.filePath!)
+            )
+          : undefined);
+
+      if (openTab) {
+        const updated = updateNodeInTab(openTab.id, task.nodeId, node =>
+          applyTaskPatchToNode(node, patch)
+        );
+        if (updated) {
+          showToast(`✅ タスク「${task.nodeText}」を更新しました`);
+        }
+        return updated;
+      }
+
+      if (task.filePath && window.electronAPI?.saveFile) {
+        const clonedMap = cloneMindMap(task.mapRef);
+        const targetNode = findNodeInTree(clonedMap.root, task.nodeId);
+        if (!targetNode) return false;
+        const changed = applyTaskPatchToNode(targetNode, patch);
+        if (!changed) return false;
+
+        const xml = serializeFreeMindXml(clonedMap);
+        const res = await window.electronAPI.saveFile(task.filePath, xml, {
+          skipWorkspaceTracking: true,
+        });
+        if (!res.ok) {
+          showToast(`タスクの保存に失敗しました: ${res.error || ''}`);
+          return false;
+        }
+        updateFileInActiveForestFolder(task.filePath, clonedMap, xml, res.modifiedTimeMs);
+        showToast(`💾 タスク「${task.nodeText}」を直接保存しました`);
+        return true;
+      }
+
+      // Web fallback when direct .mm write is unavailable
+      const clonedMap = cloneMindMap(task.mapRef);
+      const targetNode = findNodeInTree(clonedMap.root, task.nodeId);
+      if (!targetNode) return false;
+      const changed = applyTaskPatchToNode(targetNode, patch);
+      if (!changed) return false;
+      openMapAndSelectNode(clonedMap, task.mapTitle, task.nodeId, task.filePath);
+      setIsForestViewOpen(false);
+      showToast(`📝 タスク「${task.nodeText}」を更新してタブで開きました`);
+      return true;
+    },
+    [updateNodeInTab, updateFileInActiveForestFolder, openMapAndSelectNode, showToast]
+  );
+
   const handleOpenRelatedOverview = useCallback(
     (targetTabId?: string) => {
       const tid = targetTabId || activeTabId;
@@ -1588,6 +1676,9 @@ export const App: React.FC = () => {
         if (lower === 'g') {
           e.preventDefault();
           handleToggleForestGraph();
+        } else if (lower === 't') {
+          e.preventDefault();
+          handleToggleForestTasks();
         } else if (lower === 'n') {
           e.preventDefault();
           setTemplateGalleryState({ mode: 'new-map' });
@@ -1596,7 +1687,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', handleGlobalGraphShortcut);
     return () => window.removeEventListener('keydown', handleGlobalGraphShortcut);
-  }, [handleToggleForestGraph, isPresentationActive]);
+  }, [handleToggleForestGraph, handleToggleForestTasks, isPresentationActive]);
 
   const templateInsertTargetNode = useMemo(() => {
     if (!templateGalleryState || templateGalleryState.mode !== 'insert-branch') {
@@ -2008,6 +2099,7 @@ export const App: React.FC = () => {
             onClearActiveForestFolder={clearActiveForestFolder}
             onOpenScannedMap={handleOpenSearcherNode}
             onTrashMapFile={window.electronAPI?.trashMmFile ? handleTrashMapFile : undefined}
+            onUpdateTask={handleUpdateForestTask}
           />
         ) : (
           <>
@@ -2168,6 +2260,7 @@ export const App: React.FC = () => {
                   onToggleIcon={handleQuickToggleIcon}
                   onClearIcons={handleQuickClearIcons}
                   onToggleAttribute={handleQuickToggleAttribute}
+                  onSetDueDate={handleQuickSetDueDate}
                   onClose={() => setIsQuickPaletteOpen(false)}
                 />
               }

@@ -23,9 +23,14 @@ export interface ElectronSaveDialogResult {
   error?: string;
 }
 
+export interface ElectronSaveOptions {
+  skipWorkspaceTracking?: boolean;
+}
+
 export interface ElectronSaveResult {
   ok: boolean;
   filePath?: string;
+  modifiedTimeMs?: number;
   error?: string;
   /** 'NOT_ALLOWED' when the path was not opened/chosen by the user in this session. */
   code?: 'NOT_ALLOWED' | 'WRITE_FAILED';
@@ -132,7 +137,11 @@ export interface ElectronAPI {
   onOpenFile: (callback: (payload: ElectronFilePayload) => void) => () => void;
   openMmFile: () => Promise<ElectronFilePayload | null>;
   readFileByPath: (targetPath: string, baseFilePath?: string) => Promise<ElectronReadPathResult>;
-  saveFile: (filePath: string, content: string) => Promise<ElectronSaveResult>;
+  saveFile: (
+    filePath: string,
+    content: string,
+    options?: ElectronSaveOptions
+  ) => Promise<ElectronSaveResult>;
   saveMmFileDialog: (
     defaultName: string,
     content: string,

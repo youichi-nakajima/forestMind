@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { parseScannedRawFiles } from '../services/freeMindSearchEngine';
+import type { FreeMindMap } from '../types/freemind';
 import type {
   ActiveForestFolderData,
   ForestFolderEntry,
@@ -175,6 +176,36 @@ export function useWorkspace() {
     );
   }, []);
 
+  const updateFileInActiveForestFolder = useCallback(
+    (
+      filePath: string,
+      nextMap: FreeMindMap,
+      nextXmlContent: string,
+      modifiedTimeMs: number = Date.now()
+    ) => {
+      const targetKey = normalizeWorkspacePathKey(filePath);
+      setActiveForestFolder(prev =>
+        prev
+          ? {
+              ...prev,
+              files: prev.files.map(f =>
+                f.filePath && normalizeWorkspacePathKey(f.filePath) === targetKey
+                  ? {
+                      ...f,
+                      map: nextMap,
+                      xmlContent: nextXmlContent,
+                      fileSize: new TextEncoder().encode(nextXmlContent).length,
+                      modifiedTimeMs,
+                    }
+                  : f
+              ),
+            }
+          : prev
+      );
+    },
+    []
+  );
+
   const scanForestFolder = useCallback(
     async (
       folderPath: string,
@@ -236,6 +267,7 @@ export function useWorkspace() {
     addForestFolder,
     removeForestFolder,
     removeFileFromActiveForestFolder,
+    updateFileInActiveForestFolder,
     scanForestFolder,
     clearActiveForestFolder,
   };

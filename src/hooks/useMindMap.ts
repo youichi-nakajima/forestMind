@@ -872,6 +872,54 @@ export function useMindMap() {
     [updateTree]
   );
 
+  const updateNodeInTab = useCallback(
+    (tabId: string, nodeId: string, mutator: (node: FreeMindNode) => boolean): boolean => {
+      const currentTab = tabsRef.current.find(t => t.id === tabId);
+      if (!currentTab) return false;
+
+      const probeMap = cloneMindMap(currentTab.map);
+      const probeNode = findNode(probeMap.root, nodeId);
+      if (!probeNode) return false;
+      const changed = mutator(probeNode);
+      if (!changed) return false;
+
+      setTabs(prev =>
+        prev.map(t => {
+          if (t.id !== tabId) return t;
+          const clonedMap = cloneMindMap(t.map);
+          const target = findNode(clonedMap.root, nodeId);
+          if (!target) return t;
+          if (!mutator(target)) return t;
+          target.modified = Date.now();
+
+          const dropped = t.past.length >= 31 ? 1 : 0;
+          const nextPast = [...t.past.slice(-30), t.map];
+          let nextSavedPastLen = t.savedPastLength;
+          if (nextSavedPastLen !== undefined) {
+            if (t.past.length < nextSavedPastLen) {
+              nextSavedPastLen = undefined;
+            } else if (dropped > 0) {
+              nextSavedPastLen = nextSavedPastLen - 1;
+              if (nextSavedPastLen < 0) nextSavedPastLen = undefined;
+            }
+          }
+
+          return {
+            ...t,
+            title: clonedMap.root.text || t.title,
+            past: nextPast,
+            future: [],
+            map: clonedMap,
+            isDirty: nextSavedPastLen === undefined || nextPast.length !== nextSavedPastLen,
+            savedPastLength: nextSavedPastLen,
+          };
+        })
+      );
+      return true;
+    },
+    []
+  );
+
   const moveNode = useCallback(
     (draggedId: string, targetParentId: string) => {
       if (draggedId === map.root.id) return;
@@ -1489,6 +1537,7 @@ export function useMindMap() {
     foldAll,
     updateNodeProperties,
     batchUpdateNodes,
+    updateNodeInTab,
     moveNode,
     copyNode,
     cutNode,

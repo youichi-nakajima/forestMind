@@ -7195,3 +7195,918 @@ body {
   background-color: rgba(168, 85, 247, 0.22);
   color: #e9d5ff;
 }
+
+
+/* ==========================================================================
+   Due Date Controls (QuickStylePalette & NodePropertiesPanel)
+   ========================================================================== */
+.quick-due-items {
+  align-items: center;
+  gap: 6px;
+}
+
+.quick-due-btn,
+.prop-due-btn {
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+  color: #334155;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.quick-due-btn:hover:not(:disabled),
+.prop-due-btn:hover:not(:disabled) {
+  background-color: #e2e8f0;
+  border-color: #94a3b8;
+}
+
+.quick-due-btn.active {
+  background-color: #dbeafe;
+  border-color: #3b82f6;
+  color: #1d4ed8;
+}
+
+.quick-due-btn:disabled,
+.prop-due-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.quick-due-input {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-size: 12px;
+  padding: 2px 6px;
+  height: 26px;
+}
+
+.prop-due-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prop-due-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-container.theme-dark .quick-due-btn,
+.app-container.theme-dark .prop-due-btn {
+  background-color: #1f2937;
+  border-color: #374151;
+  color: #e2e8f0;
+}
+
+.app-container.theme-dark .quick-due-btn:hover:not(:disabled),
+.app-container.theme-dark .prop-due-btn:hover:not(:disabled) {
+  background-color: #334155;
+  border-color: #475569;
+}
+
+.app-container.theme-dark .quick-due-btn.active {
+  background-color: rgba(59, 130, 246, 0.25);
+  border-color: #60a5fa;
+  color: #bfdbfe;
+}
+
+.app-container.theme-dark .quick-due-input,
+.app-container.theme-dark .prop-due-input {
+  background-color: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   Cross-Forest Task & Status View (Issue #17)
+   ========================================================================== */
+.forest-view-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: #10b981;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.forest-overview-container.tasks-mode {
+  max-width: 1260px;
+}
+
+.forest-tasks-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.forest-tasks-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.forest-summary-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.forest-summary-pill strong {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.forest-summary-pill:hover {
+  border-color: #94a3b8;
+  background-color: #f8fafc;
+}
+
+.forest-summary-pill.active {
+  border-color: #059669;
+  background-color: #ecfdf5;
+  color: #065f46;
+}
+
+.forest-summary-pill.tone-rose {
+  border-color: #fecaca;
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+.forest-summary-pill.tone-rose.active {
+  border-color: #ef4444;
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.forest-summary-pill.tone-amber {
+  border-color: #fde68a;
+  background-color: #fffbeb;
+  color: #b45309;
+}
+
+.forest-summary-pill.tone-amber.active {
+  border-color: #f59e0b;
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.forest-summary-pill.tone-sky {
+  border-color: #bae6fd;
+  background-color: #f0f9ff;
+  color: #0369a1;
+}
+
+.forest-summary-pill.tone-sky.active {
+  border-color: #0ea5e9;
+  background-color: #e0f2fe;
+  color: #075985;
+}
+
+.forest-summary-pill.tone-emerald {
+  border-color: #a7f3d0;
+  background-color: #ecfdf5;
+  color: #047857;
+}
+
+.forest-summary-pill.tone-emerald.active {
+  border-color: #10b981;
+  background-color: #d1fae5;
+  color: #065f46;
+}
+
+.forest-tasks-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+}
+
+.forest-tasks-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 220px;
+  min-width: 190px;
+}
+
+.forest-tasks-search-icon {
+  position: absolute;
+  left: 10px;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.forest-tasks-search-input {
+  width: 100%;
+  padding: 6px 28px 6px 30px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.forest-tasks-search-clear {
+  position: absolute;
+  right: 8px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.forest-tasks-controls-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.forest-tasks-mode-toggle {
+  display: inline-flex;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+.forest-tasks-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.forest-tasks-mode-btn.active {
+  background-color: #059669;
+  color: #ffffff;
+}
+
+.forest-tasks-toggle-btn,
+.forest-tasks-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.forest-tasks-toggle-btn.active {
+  border-color: #059669;
+  background-color: #ecfdf5;
+  color: #065f46;
+}
+
+.forest-tasks-select {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #1e293b;
+  font-size: 12px;
+  padding: 5px 8px;
+  max-width: 190px;
+}
+
+.forest-active-folder-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid #a7f3d0;
+  background-color: #ecfdf5;
+  color: #065f46;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.forest-tasks-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 48px 24px;
+  border-radius: 14px;
+  border: 1px dashed #cbd5e1;
+  background-color: #f8fafc;
+  color: #475569;
+}
+
+.forest-tasks-empty h4 {
+  margin: 0;
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.forest-tasks-empty p {
+  margin: 0;
+  font-size: 13px;
+  max-width: 520px;
+  line-height: 1.6;
+}
+
+.forest-tasks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.forest-task-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.forest-task-row:hover {
+  border-color: #94a3b8;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+.forest-task-row.urgency-overdue {
+  border-left: 4px solid #ef4444;
+}
+
+.forest-task-row.urgency-today {
+  border-left: 4px solid #f59e0b;
+}
+
+.forest-task-row.completed {
+  opacity: 0.72;
+  background-color: #f8fafc;
+}
+
+.forest-task-row.completed .forest-task-title {
+  text-decoration: line-through;
+  color: #64748b;
+}
+
+.forest-task-check-btn {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1.5px solid #94a3b8;
+  background-color: #ffffff;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.forest-task-check-btn:hover:not(:disabled) {
+  border-color: #10b981;
+}
+
+.forest-task-check-btn.checked {
+  background-color: #10b981;
+  border-color: #10b981;
+}
+
+.forest-task-check-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.forest-task-main {
+  flex: 1 1 260px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.forest-task-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.forest-task-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.forest-task-icon-emoji {
+  font-size: 13px;
+}
+
+.forest-task-meta-badge {
+  display: inline-flex;
+  align-items: center;
+  color: #64748b;
+}
+
+.forest-task-subline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+.forest-task-source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: #ecfdf5;
+  color: #065f46;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.forest-task-source-badge.folder {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.forest-task-path {
+  color: #64748b;
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 420px;
+}
+
+.forest-task-inline-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.forest-task-inline-select {
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background-color: #f8fafc;
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 6px;
+}
+
+.forest-task-inline-select.priority-高 {
+  background-color: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.forest-task-inline-select.priority-中 {
+  background-color: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+.forest-task-inline-select.status-進行中 {
+  background-color: #f0f9ff;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+.forest-task-inline-select.status-確認待ち {
+  background-color: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+.forest-task-inline-select.status-完了 {
+  background-color: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+.forest-task-due-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.forest-task-due-input {
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-size: 11.5px;
+  padding: 3px 6px;
+}
+
+.forest-task-due-input.urgency-overdue {
+  border-color: #ef4444;
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+.forest-task-due-input.urgency-today {
+  border-color: #f59e0b;
+  background-color: #fffbeb;
+  color: #b45309;
+}
+
+.forest-task-due-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.forest-task-due-label.urgency-overdue {
+  color: #dc2626;
+}
+
+.forest-task-due-label.urgency-today,
+.forest-task-due-label.urgency-soon {
+  color: #d97706;
+}
+
+.forest-task-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.forest-task-open-btn:hover {
+  border-color: #059669;
+  color: #059669;
+}
+
+/* Board View (4-Column Kanban) */
+.forest-tasks-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.forest-kanban-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 260px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.forest-kanban-col.drag-over {
+  border-color: #10b981;
+  background-color: #ecfdf5;
+}
+
+.forest-kanban-col-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.forest-kanban-col-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.forest-kanban-col-count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: #e2e8f0;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.forest-kanban-col-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.forest-kanban-empty {
+  padding: 24px 8px;
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+}
+
+.forest-kanban-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  cursor: grab;
+}
+
+.forest-kanban-card.completed {
+  opacity: 0.72;
+}
+
+.forest-kanban-card.urgency-overdue {
+  border-top: 3px solid #ef4444;
+}
+
+.forest-kanban-card.urgency-today {
+  border-top: 3px solid #f59e0b;
+}
+
+.forest-kanban-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.forest-kanban-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.forest-kanban-priority-badge,
+.forest-kanban-due-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.forest-kanban-priority-badge.priority-高 {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.forest-kanban-priority-badge.priority-中 {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.forest-kanban-priority-badge.priority-低 {
+  background-color: #e0f2fe;
+  color: #0369a1;
+}
+
+.forest-kanban-due-badge {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+.forest-kanban-due-badge.urgency-overdue {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.forest-kanban-due-badge.urgency-today,
+.forest-kanban-due-badge.urgency-soon {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.forest-kanban-card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.forest-kanban-card-title:hover {
+  color: #059669;
+}
+
+.forest-kanban-card.completed .forest-kanban-card-title {
+  text-decoration: line-through;
+  color: #64748b;
+}
+
+.forest-kanban-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.forest-kanban-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.forest-task-inline-select.compact,
+.forest-task-due-input.compact {
+  font-size: 11px;
+  padding: 2px 5px;
+}
+
+@media (max-width: 1024px) {
+  .forest-tasks-board {
+    grid-template-columns: repeat(2, minmax(220px, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .forest-tasks-board {
+    grid-template-columns: 1fr;
+  }
+  .forest-task-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* Dark Mode: Cross-Forest Tasks View */
+.app-container.theme-dark .forest-summary-pill {
+  background-color: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+.app-container.theme-dark .forest-summary-pill.active {
+  background-color: rgba(16, 185, 129, 0.22);
+  border-color: #10b981;
+  color: #6ee7b7;
+}
+
+.app-container.theme-dark .forest-summary-pill.tone-rose {
+  background-color: rgba(127, 29, 29, 0.35);
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+.app-container.theme-dark .forest-summary-pill.tone-amber {
+  background-color: rgba(120, 53, 15, 0.35);
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
+.app-container.theme-dark .forest-summary-pill.tone-sky {
+  background-color: rgba(12, 74, 110, 0.35);
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+
+.app-container.theme-dark .forest-summary-pill.tone-emerald {
+  background-color: rgba(6, 78, 59, 0.45);
+  border-color: #34d399;
+  color: #a7f3d0;
+}
+
+.app-container.theme-dark .forest-tasks-toolbar,
+.app-container.theme-dark .forest-tasks-empty,
+.app-container.theme-dark .forest-kanban-col {
+  background-color: #0f172a;
+  border-color: #334155;
+}
+
+.app-container.theme-dark .forest-kanban-col.drag-over {
+  background-color: rgba(16, 185, 129, 0.16);
+  border-color: #10b981;
+}
+
+.app-container.theme-dark .forest-tasks-search-input,
+.app-container.theme-dark .forest-tasks-mode-toggle,
+.app-container.theme-dark .forest-tasks-toggle-btn,
+.app-container.theme-dark .forest-tasks-reset-btn,
+.app-container.theme-dark .forest-tasks-select,
+.app-container.theme-dark .forest-task-open-btn,
+.app-container.theme-dark .forest-task-due-input {
+  background-color: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+  color-scheme: dark;
+}
+
+.app-container.theme-dark .forest-tasks-mode-btn {
+  color: #94a3b8;
+}
+
+.app-container.theme-dark .forest-tasks-mode-btn.active {
+  color: #ffffff;
+}
+
+.app-container.theme-dark .forest-task-row,
+.app-container.theme-dark .forest-kanban-card {
+  background-color: #1e293b;
+  border-color: #334155;
+}
+
+.app-container.theme-dark .forest-task-row.completed {
+  background-color: #0f172a;
+}
+
+.app-container.theme-dark .forest-task-title,
+.app-container.theme-dark .forest-kanban-col-title,
+.app-container.theme-dark .forest-kanban-card-title,
+.app-container.theme-dark .forest-tasks-empty h4 {
+  color: #f1f5f9;
+}
+
+.app-container.theme-dark .forest-task-check-btn {
+  background-color: #0f172a;
+  border-color: #475569;
+}
+
+.app-container.theme-dark .forest-task-source-badge {
+  background-color: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+.app-container.theme-dark .forest-task-source-badge.folder {
+  background-color: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+}
+
+.app-container.theme-dark .forest-task-inline-select {
+  background-color: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+.app-container.theme-dark .forest-kanban-col-header,
+.app-container.theme-dark .forest-kanban-card-footer {
+  border-color: #334155;
+}
+
+.app-container.theme-dark .forest-kanban-col-count {
+  background-color: #334155;
+  color: #e2e8f0;
+}
+
+.app-container.theme-dark .forest-active-folder-pill {
+  background-color: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #a7f3d0;
+}

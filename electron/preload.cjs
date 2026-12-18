@@ -12,7 +12,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openMmFile: () => ipcRenderer.invoke('dialog:openMmFile'),
   readFileByPath: (targetPath, baseFilePath) =>
     ipcRenderer.invoke('file:readByPath', targetPath, baseFilePath),
-  saveFile: (filePath, content) => ipcRenderer.invoke('file:save', filePath, content),
+  saveFile: (filePath, content, options) =>
+    ipcRenderer.invoke('file:save', filePath, content, options),
   saveMmFileDialog: (defaultName, content, baseFilePath) =>
     ipcRenderer.invoke('dialog:saveMmFile', defaultName, content, baseFilePath),
   pickTargetMmFile: baseFilePath => ipcRenderer.invoke('dialog:pickTargetMmFile', baseFilePath),

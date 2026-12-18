@@ -1,4 +1,5 @@
 import type { FreeMindNode } from '../types/freemind';
+import { getDueDateUrgency } from './forestTasks';
 
 export interface QuickColorPreset {
   id: string;
@@ -354,8 +355,64 @@ export function toggleAttributeOnNodes(
   return true;
 }
 
+/** Sets or removes a named FreeMind attribute across target nodes. */
+export function setAttributeOnNodes(
+  nodes: FreeMindNode[],
+  name: string,
+  value: string | null
+): boolean {
+  if (nodes.length === 0) return false;
+  const trimmed = value === null ? '' : value.trim();
+  let anyChanged = false;
+
+  for (const node of nodes) {
+    if (!trimmed) {
+      const next = node.attributes.filter(attr => attr.name !== name);
+      if (next.length !== node.attributes.length) {
+        node.attributes = next;
+        anyChanged = true;
+      }
+      continue;
+    }
+
+    const matchingCount = node.attributes.filter(attr => attr.name === name).length;
+    if (
+      matchingCount === 1 &&
+      node.attributes.some(attr => attr.name === name && attr.value === trimmed)
+    ) {
+      continue;
+    }
+
+    if (matchingCount > 0) {
+      const next = [];
+      let replaced = false;
+      for (const attr of node.attributes) {
+        if (attr.name !== name) {
+          next.push(attr);
+        } else if (!replaced) {
+          next.push({ name, value: trimmed });
+          replaced = true;
+        }
+      }
+      node.attributes = next;
+    } else {
+      node.attributes = [...node.attributes, { name, value: trimmed }];
+    }
+    anyChanged = true;
+  }
+
+  return anyChanged;
+}
+
 /** Resolves attribute tone for compact canvas tag styling. */
 export function getAttributeTone(name: string, value: string): AttributeTone {
+  if (name === '期限') {
+    const urgency = getDueDateUrgency(value, false);
+    if (urgency === 'overdue') return 'rose';
+    if (urgency === 'today' || urgency === 'soon') return 'amber';
+    if (urgency === 'upcoming') return 'sky';
+    return 'slate';
+  }
   const group = QUICK_ATTRIBUTE_GROUPS.find(g => g.name === name);
   const option = group?.options.find(o => o.value === value);
   return option?.tone ?? 'slate';

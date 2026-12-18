@@ -65,6 +65,19 @@ Edit details of the selected node in the right-side inspector:
   - **Cards View**: node count, max depth, main topic preview, and deduplicated cross-search across open tabs and active Forest Folders
   - **Forest Overview Map** (toggled inside Forest View or via `Ctrl+Shift+G`): **6 botanical tree SVG species** classified by scale/depth/hub links, 4-stage rolling **Season Colors** (this week / this month / this year / older than 1 year in deep maple red, using XML timestamps or OS file mtime), 2D great-forest layout with topographic ridge waves, fullscreen mode (`F` / `Esc`), smooth pan & cursor-anchored wheel zoom, **Full Forest vs. Related Network** scope toggle (with one-click entry from the map toolbar or tab context menu), active Forest Folder clear chip, and a right-side inspector panel
 
+### 🧩 Map Templates & Forest `_templates/` Sync (v2.1.0)
+
+- **Unified Map Creation**: open the template gallery from the tab bar `+` button, Forest View "New Map", or `Ctrl+Shift+N`, and press `Enter` to create immediately from the selected template (default: Blank Map)
+- **7 Built-in Templates**: Blank Map, Project Plan / WBS, Meeting Minutes, Retrospective (KPT), Issue Analysis / Brainstorm, Reading / Study Notes, and Decision / Comparison (aligned with quick colors, icons, and priority/status attributes)
+- **Per-Forest `_templates/` Sync (Plain `.mm` Files)**:
+  - Save and load templates as plain FreeMind `.mm` files under each registered Forest Folder's `_templates/` directory for effortless cloud/Git sync per workspace
+  - `_templates/` subdirectories are automatically excluded from normal Forest Overview and cross-folder search scans
+  - Switch between Forest Folders, reload, open template `.mm` files for direct editing (`Ctrl+S`), or safely move them to the OS Trash from the gallery (falls back to in-app storage when no Forest Folder is configured or on Web)
+- **Save Custom Templates & Groups**: save the whole map or a selected branch with an icon, description, and group (either a preset category or a custom group name), and filter by group tabs in the gallery
+- **Insert Template as Branch**: insert any template subtree under the selected node from the node context menu (with an option to include/exclude the template root, undoable via `Ctrl+Z`)
+- **Placeholder Auto-Expansion & ID Remapping**: automatically expands `{{date}}`, `{{datetime}}`, `{{time}}`, `{{year}}`, `{{month}}`, `{{day}}`, `{{weekday}}`, and `{{title}}` in node text, notes, and attributes while remapping all node IDs uniquely
+- **Recent Usage Sorting**: persists template usage history and automatically floats recently used templates to the top with a recent-use badge
+
 ### ▶️ Presentation Mode (Thought Replay)
 
 Replay how your mind map grew node-by-node with animation. Press `F5` to start/stop.
@@ -141,6 +154,7 @@ Scan a local folder recursively to search across `.mm` files:
 | `Space` | Fold / unfold node |
 | `Ctrl` + `Shift` + `F` | Toggle Focus Mode (Hoist) on selected branch |
 | `Ctrl` + `Shift` + `G` | Toggle Forest Overview Map |
+| `Ctrl` + `Shift` + `N` | Create new map / open template gallery |
 | `F` / `Esc` (in Overview Map) | Toggle / exit fullscreen view |
 | `Ctrl` + `0` | Fit map to screen |
 | `Ctrl` + `S` | Save / Save As (Desktop) |

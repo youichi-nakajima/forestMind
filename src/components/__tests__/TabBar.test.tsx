@@ -96,6 +96,32 @@ describe('TabBar', () => {
     expect(onOpenTabRelatedOverview).toHaveBeenCalledWith('tab_1');
   });
 
+  it('unifies new map creation onto the single + button without a duplicate template button', async () => {
+    const onNewTab = vi.fn();
+    const tabs = [makeTab('tab_1', 'Main Map')];
+
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(
+        <TabBar
+          tabs={tabs}
+          activeTabId="tab_1"
+          onSelectTab={vi.fn()}
+          onCloseTab={vi.fn()}
+          onNewTab={onNewTab}
+        />
+      );
+    });
+
+    expect(container.querySelector('.tab-template-btn')).toBeNull();
+    const newBtn = container.querySelector<HTMLButtonElement>('.tab-new-btn');
+    expect(newBtn).not.toBeNull();
+    await act(async () => {
+      newBtn!.click();
+    });
+    expect(onNewTab).toHaveBeenCalledTimes(1);
+  });
+
   it('opens a tab context menu on right-click and shows file trash action only for saved .mm tabs', async () => {
     const savedTab: MapTab = {
       ...makeTab('tab_saved', 'Saved Map'),

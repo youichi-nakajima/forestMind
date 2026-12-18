@@ -1,6 +1,5 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { FreeMindMap, FreeMindNode, NodePosition } from '../types/freemind';
-import { initialFreeMindMap } from '../data/defaultMap';
 import { generateNodeId, parseFreeMindXml } from '../parser/freemindParser';
 import { serializeFreeMindXml } from '../parser/freemindSerializer';
 import { serializeSubtreeToMarkdown, parseMarkdownToSubtree } from '../utils/markdownUtils';
@@ -1179,13 +1178,6 @@ export function useMindMap() {
     [createNewTab, pushHistory, setSelectedNodeId]
   );
 
-  const resetToDefault = useCallback(() => {
-    pendingNewNodeRef.current = null;
-    setEditingNodeIdRaw(null);
-    pushHistory(initialFreeMindMap);
-    setSelectedNodeId(initialFreeMindMap.root.id);
-  }, [pushHistory, setSelectedNodeId]);
-
   const exportXml = useCallback(() => {
     return serializeFreeMindXml(map);
   }, [map]);
@@ -1509,7 +1501,6 @@ export function useMindMap() {
     canRedo: activeTab.future.length > 0,
     loadMapFromXml,
     importMarkdown,
-    resetToDefault,
     exportXml,
     exportTabXml,
     exportMarkdown,

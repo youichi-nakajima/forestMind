@@ -1,4 +1,5 @@
 import type { ForestFolderEntry, WorkspaceState } from './workspace';
+import type { CustomTemplateRecord, TemplateUsageMap } from './template';
 
 export interface ElectronFilePayload {
   filePath: string;
@@ -91,6 +92,39 @@ export type ElectronTrashMmResult =
       state?: WorkspaceState;
     };
 
+export type ElectronListForestTemplatesResult =
+  | {
+      ok: true;
+      forestFolderPath: string;
+      templatesDir: string;
+      files: ElectronScannedMmFile[];
+    }
+  | {
+      ok: false;
+      code?: 'NOT_ALLOWED' | 'NOT_FOUND';
+      error: string;
+    };
+
+export interface ElectronSaveForestTemplatePayload {
+  forestFolderPath: string;
+  fileName: string;
+  xmlContent: string;
+}
+
+export type ElectronSaveForestTemplateResult =
+  | {
+      ok: true;
+      filePath: string;
+      fileName: string;
+      templatesDir: string;
+      files: ElectronScannedMmFile[];
+    }
+  | {
+      ok: false;
+      code?: 'NOT_ALLOWED' | 'NOT_FOUND' | 'INVALID_INPUT' | 'WRITE_FAILED';
+      error: string;
+    };
+
 export interface ElectronAPI {
   isElectron: boolean;
   getAppInfo?: () => Promise<ElectronAppInfo>;
@@ -119,6 +153,17 @@ export interface ElectronAPI {
   confirmUnsaved: (title: string) => Promise<'save' | 'discard' | 'cancel'>;
   confirmTrashMmFile?: (payload: ElectronConfirmTrashPayload) => Promise<boolean>;
   trashMmFile?: (filePath: string) => Promise<ElectronTrashMmResult>;
+  getCustomTemplates?: () => Promise<CustomTemplateRecord[]>;
+  saveCustomTemplate?: (record: CustomTemplateRecord) => Promise<CustomTemplateRecord[]>;
+  deleteCustomTemplate?: (templateId: string) => Promise<CustomTemplateRecord[]>;
+  getTemplateUsage?: () => Promise<TemplateUsageMap>;
+  recordTemplateUsage?: (templateId: string) => Promise<TemplateUsageMap>;
+  listForestTemplates?: (
+    forestFolderPath: string
+  ) => Promise<ElectronListForestTemplatesResult>;
+  saveForestTemplate?: (
+    payload: ElectronSaveForestTemplatePayload
+  ) => Promise<ElectronSaveForestTemplateResult>;
   onRequestClose: (callback: () => void) => () => void;
   confirmAppClose: () => void;
 }

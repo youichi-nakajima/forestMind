@@ -100,6 +100,8 @@ interface MindMapCanvasProps {
   onOpenPropertiesPanel?: () => void;
   onSplitBranch?: (nodeId: string) => void;
   onMergeMap?: (nodeId: string) => void;
+  onInsertTemplate?: (nodeId: string) => void;
+  onSaveNodeAsTemplate?: (nodeId: string) => void;
   expandedPortalNodeIds?: string[];
   resolvedPortals?: Map<string, ResolvedPortalPreview>;
   onTogglePortal?: (nodeId: string) => void;
@@ -151,6 +153,8 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
   onOpenPropertiesPanel,
   onSplitBranch,
   onMergeMap,
+  onInsertTemplate,
+  onSaveNodeAsTemplate,
   expandedPortalNodeIds,
   resolvedPortals,
   onTogglePortal,
@@ -1785,6 +1789,12 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
             onOpenProperties={() => onOpenPropertiesPanel?.()}
             onSplitBranch={onSplitBranch ? () => onSplitBranch(ctxLayout.id) : undefined}
             onMergeMap={onMergeMap ? () => onMergeMap(ctxLayout.id) : undefined}
+            onInsertTemplate={
+              onInsertTemplate ? () => onInsertTemplate(ctxLayout.id) : undefined
+            }
+            onSaveNodeAsTemplate={
+              onSaveNodeAsTemplate ? () => onSaveNodeAsTemplate(ctxLayout.id) : undefined
+            }
             onTogglePortal={
               onTogglePortal && ctxNode.link && isPortalCapableLink(ctxNode.link)
                 ? () => onTogglePortal(ctxLayout.id)

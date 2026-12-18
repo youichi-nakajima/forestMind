@@ -228,7 +228,11 @@ export const TabBar: React.FC<TabBarProps> = ({
           );
         })}
       </div>
-      <button className="tab-new-btn" title="新しいマインドマップを作成" onClick={onNewTab}>
+      <button
+        className="tab-new-btn"
+        title="新しいマインドマップを作成 (Ctrl+Shift+N)"
+        onClick={onNewTab}
+      >
         <Plus size={14} />
       </button>
 

@@ -2,9 +2,18 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session } = require('e
 const fs = require('node:fs');
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
-const { createSettingsStore, resolveSaveDefaultPath } = require('./settingsStore.cjs');
-const { scanMmDirectory } = require('./folderScanner.cjs');
-const { MM_EXT_RE, normalizePathKey: pathKey, isMmTrashAllowed } = require('./fileSecurity.cjs');
+const { createSettingsStore, resolveSaveDefaultPath, sanitizeFileName } = require('./settingsStore.cjs');
+const {
+  TEMPLATES_DIR_NAME,
+  scanMmDirectory,
+  scanForestTemplatesDirectory,
+} = require('./folderScanner.cjs');
+const {
+  MM_EXT_RE,
+  normalizePathKey: pathKey,
+  isPathInsideDir,
+  isMmTrashAllowed,
+} = require('./fileSecurity.cjs');
 
 let mainWindow = null;
 let initialFilePath = null;
@@ -16,6 +25,22 @@ let settingsStore = null;
 // so that compromised renderer content cannot write arbitrary files.
 const writableFilePaths = new Set();
 const READABLE_EXT_RE = /\.(mm|md|txt)$/i;
+const MAX_TEMPLATE_FILE_BYTES = 2 * 1024 * 1024;
+
+function isAuthorizedForestFolder(folderPath) {
+  if (typeof folderPath !== 'string' || !folderPath.trim()) {
+    return false;
+  }
+  const targetKey = pathKey(path.resolve(folderPath));
+  const currentState = settingsStore?.getWorkspaceState() || {
+    recentFiles: [],
+    forestFolders: [],
+  };
+  return (
+    currentState.forestFolders.some(f => pathKey(f.folderPath) === targetKey) ||
+    Boolean(currentState.lastScannedFolder && pathKey(currentState.lastScannedFolder) === targetKey)
+  );
+}
 
 function allowWrite(filePath) {
   if (typeof filePath === 'string' && filePath) {
@@ -590,6 +615,98 @@ app.whenReady().then(() => {
     isForceClosing = true;
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.close();
+    }
+  });
+
+  ipcMain.handle('templates:list', () => settingsStore?.getCustomTemplates() || []);
+
+  ipcMain.handle('templates:save', (_event, record) => {
+    return settingsStore?.saveCustomTemplate(record) || [];
+  });
+
+  ipcMain.handle('templates:delete', (_event, templateId) => {
+    return settingsStore?.deleteCustomTemplate(templateId) || [];
+  });
+
+  ipcMain.handle('templates:getUsage', () => settingsStore?.getTemplateUsage() || {});
+
+  ipcMain.handle('templates:recordUsage', (_event, templateId) => {
+    return settingsStore?.recordTemplateUsage(templateId) || {};
+  });
+
+  ipcMain.handle('templates:listFolder', async (_event, forestFolderPath) => {
+    if (typeof forestFolderPath !== 'string' || !forestFolderPath.trim()) {
+      return { ok: false, code: 'NOT_ALLOWED', error: '森フォルダのパスが不正です' };
+    }
+    const resolved = path.resolve(forestFolderPath);
+    if (!isAuthorizedForestFolder(resolved)) {
+      return { ok: false, code: 'NOT_ALLOWED', error: '許可されていない森フォルダです' };
+    }
+    if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+      return { ok: false, code: 'NOT_FOUND', error: '森フォルダが見つかりません' };
+    }
+    try {
+      const scanRes = await scanForestTemplatesDirectory(resolved);
+      return { ok: true, ...scanRes };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  });
+
+  ipcMain.handle('templates:saveToFolder', async (_event, payload) => {
+    const forestFolderPath = payload?.forestFolderPath;
+    const fileName = payload?.fileName;
+    const xmlContent = payload?.xmlContent;
+
+    if (
+      typeof forestFolderPath !== 'string' ||
+      !forestFolderPath.trim() ||
+      typeof xmlContent !== 'string' ||
+      !xmlContent.trim() ||
+      xmlContent.length > MAX_TEMPLATE_FILE_BYTES
+    ) {
+      return { ok: false, code: 'INVALID_INPUT', error: 'テンプレートの保存内容が不正です' };
+    }
+
+    const resolvedForest = path.resolve(forestFolderPath);
+    if (!isAuthorizedForestFolder(resolvedForest)) {
+      return { ok: false, code: 'NOT_ALLOWED', error: '許可されていない森フォルダです' };
+    }
+    if (!fs.existsSync(resolvedForest) || !fs.statSync(resolvedForest).isDirectory()) {
+      return { ok: false, code: 'NOT_FOUND', error: '森フォルダが見つかりません' };
+    }
+
+    const templatesDir = path.join(resolvedForest, TEMPLATES_DIR_NAME);
+    const rawBase = String(fileName || '').replace(/\.mm$/i, '');
+    const safeBase = sanitizeFileName(rawBase || 'template');
+    const safeFileName = `${safeBase}.mm`;
+    const targetPath = path.join(templatesDir, safeFileName);
+
+    if (!isPathInsideDir(targetPath, templatesDir)) {
+      return { ok: false, code: 'NOT_ALLOWED', error: '保存先パスが許可範囲外です' };
+    }
+
+    try {
+      fs.mkdirSync(templatesDir, { recursive: true });
+      fs.writeFileSync(targetPath, xmlContent, 'utf8');
+      allowWriteIfMm(targetPath);
+      const scanRes = await scanForestTemplatesDirectory(resolvedForest);
+      return {
+        ok: true,
+        filePath: targetPath,
+        fileName: safeFileName,
+        templatesDir: scanRes.templatesDir,
+        files: scanRes.files,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        code: 'WRITE_FAILED',
+        error: err instanceof Error ? err.message : String(err),
+      };
     }
   });
 

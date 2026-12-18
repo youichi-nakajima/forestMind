@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useMindMap } from './hooks/useMindMap';
 import { usePresentationPlayback } from './hooks/usePresentationPlayback';
 import { useWorkspace } from './hooks/useWorkspace';
+import { useTemplates } from './hooks/useTemplates';
 import { TabBar } from './components/TabBar';
 import { Toolbar } from './components/Toolbar';
 import { MindMapCanvas } from './components/MindMapCanvas';
@@ -16,7 +17,10 @@ import { FocusBreadcrumbBar } from './components/FocusBreadcrumbBar';
 import { MapFilterBar } from './components/MapFilterBar';
 import { BranchSplitModal } from './components/BranchSplitModal';
 import { BranchMergeModal } from './components/BranchMergeModal';
+import { TemplateGalleryModal } from './components/TemplateGalleryModal';
+import { SaveTemplateModal } from './components/SaveTemplateModal';
 import { FreeMindNode, FreeMindMap } from './types/freemind';
+import type { MapTemplate, TemplateCategory } from './types/template';
 import { parseFreeMindXml } from './parser/freemindParser';
 import { serializeFreeMindXml } from './parser/freemindSerializer';
 import { resumeAudioContext } from './utils/audio';
@@ -31,7 +35,15 @@ import {
   type ResolvedPortalPreview,
 } from './utils/portalNodes';
 import { getNodePlainText, sanitizeDownloadFileName } from './utils/treeUtils';
-import { buildSplitMapFromBranch, computeRelativeMmLink } from './utils/branchOperations';
+import {
+  buildSplitMapFromBranch,
+  computeRelativeMmLink,
+  countSubtreeNodes,
+} from './utils/branchOperations';
+import {
+  buildTemplateSourceMapFromNode,
+  instantiateTemplateMap,
+} from './utils/mapTemplates';
 import {
   countActiveFilterConditions,
   EMPTY_MAP_FILTER,
@@ -99,7 +111,6 @@ export const App: React.FC = () => {
     canRedo,
     loadMapFromXml,
     importMarkdown,
-    resetToDefault,
     exportXml,
     exportTabXml,
     exportMarkdown,
@@ -127,6 +138,13 @@ export const App: React.FC = () => {
   const [isSearcherOpen, setIsSearcherOpen] = useState(false);
   const [splitTargetNodeId, setSplitTargetNodeId] = useState<string | null>(null);
   const [mergeTargetNodeId, setMergeTargetNodeId] = useState<string | null>(null);
+  const [templateGalleryState, setTemplateGalleryState] = useState<
+    { mode: 'new-map' } | { mode: 'insert-branch'; targetNodeId: string } | null
+  >(null);
+  const [saveTemplateState, setSaveTemplateState] = useState<{
+    defaultScope: 'map' | 'branch';
+    branchNodeId?: string;
+  } | null>(null);
   const [expandedPortalsByTab, setExpandedPortalsByTab] = useState<Record<string, string[]>>({});
   const [portalFileCache, setPortalFileCache] = useState<
     Record<
@@ -156,6 +174,24 @@ export const App: React.FC = () => {
     scanForestFolder,
     clearActiveForestFolder,
   } = useWorkspace();
+  const {
+    allTemplates,
+    folderTemplates,
+    templateUsage,
+    existingCustomGroups,
+    selectedForestFolder,
+    isLoadingFolderTemplates,
+    selectTemplateForestFolder,
+    refreshFolderTemplates,
+    recordTemplateUsage,
+    saveTemplate,
+    saveTemplateToForestFolder,
+    deleteTemplate,
+  } = useTemplates({
+    forestFolders: workspace.forestFolders,
+    activeForestFolderPath: activeForestFolder?.folderPath,
+    activeFilePath,
+  });
   const [extraSelectedNodeIds, setExtraSelectedNodeIds] = useState<string[]>([]);
   const [isQuickPaletteOpen, setIsQuickPaletteOpen] = useState(false);
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
@@ -851,6 +887,9 @@ export const App: React.FC = () => {
         if (res.ok) {
           markTabSaved(tabId, targetTab.filePath);
           void refreshWorkspace();
+          if (/[\\/]_templates[\\/]/i.test(targetTab.filePath)) {
+            void refreshFolderTemplates();
+          }
           showToast(`上書き保存しました: ${targetTab.filePath.split(/[\\/]/).pop()}`);
           return { saved: true, filePath: targetTab.filePath };
         }
@@ -872,6 +911,9 @@ export const App: React.FC = () => {
       if (!res.canceled && res.filePath) {
         markTabSaved(tabId, res.filePath);
         void refreshWorkspace();
+        if (/[\\/]_templates[\\/]/i.test(res.filePath)) {
+          void refreshFolderTemplates();
+        }
         showToast(`保存しました: ${res.fileName || res.filePath}`);
         return { saved: true, filePath: res.filePath };
       }
@@ -880,7 +922,7 @@ export const App: React.FC = () => {
       }
       return { saved: false };
     },
-    [tabs, exportTabXml, markTabSaved, refreshWorkspace, showToast]
+    [tabs, exportTabXml, markTabSaved, refreshWorkspace, refreshFolderTemplates, showToast]
   );
 
   const handleSaveCurrentFile = useCallback(async () => {
@@ -1541,14 +1583,228 @@ export const App: React.FC = () => {
     const handleGlobalGraphShortcut = (e: KeyboardEvent) => {
       if (e.isComposing || isPresentationActive) return;
       if (document.querySelector('.modal-backdrop')) return;
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'g') {
-        e.preventDefault();
-        handleToggleForestGraph();
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey) {
+        const lower = e.key.toLowerCase();
+        if (lower === 'g') {
+          e.preventDefault();
+          handleToggleForestGraph();
+        } else if (lower === 'n') {
+          e.preventDefault();
+          setTemplateGalleryState({ mode: 'new-map' });
+        }
       }
     };
     window.addEventListener('keydown', handleGlobalGraphShortcut);
     return () => window.removeEventListener('keydown', handleGlobalGraphShortcut);
   }, [handleToggleForestGraph, isPresentationActive]);
+
+  const templateInsertTargetNode = useMemo(() => {
+    if (!templateGalleryState || templateGalleryState.mode !== 'insert-branch') {
+      return null;
+    }
+    return findNodeInTree(map.root, templateGalleryState.targetNodeId);
+  }, [map, templateGalleryState]);
+
+  const saveTemplateBranchNode = useMemo(() => {
+    const branchId = saveTemplateState?.branchNodeId;
+    if (!branchId || branchId === map.root.id) return null;
+    return findNodeInTree(map.root, branchId);
+  }, [map, saveTemplateState]);
+
+  const mapNodeCount = useMemo(() => countSubtreeNodes(map.root), [map.root]);
+
+  const saveTemplateBranchNodeCount = useMemo(
+    () => (saveTemplateBranchNode ? countSubtreeNodes(saveTemplateBranchNode) : 0),
+    [saveTemplateBranchNode]
+  );
+
+  const handleOpenSaveTemplateFromNode = useCallback(
+    (nodeId?: string) => {
+      const targetId = nodeId ?? selectedNodeId ?? undefined;
+      const isBranch = Boolean(targetId && targetId !== map.root.id);
+      setSaveTemplateState({
+        defaultScope: isBranch ? 'branch' : 'map',
+        branchNodeId: isBranch ? targetId : undefined,
+      });
+    },
+    [selectedNodeId, map.root.id]
+  );
+
+  const handleApplyTemplate = useCallback(
+    (
+      template: MapTemplate,
+      options: { titleOverride?: string; includeRoot: boolean }
+    ) => {
+      if (!templateGalleryState) return;
+      try {
+        const instantiated = instantiateTemplateMap(template, {
+          titleOverride: options.titleOverride,
+        });
+        if (templateGalleryState.mode === 'new-map') {
+          const isBlank = template.id === 'builtin_blank';
+          createNewTab(instantiated, instantiated.root.text, undefined, !isBlank);
+          setIsForestViewOpen(false);
+          setTemplateGalleryState(null);
+          void recordTemplateUsage(template.id);
+          showToast(`🧩 テンプレート「${template.name}」から新規マップを作成しました`);
+          return;
+        }
+
+        const ok = mergeMapIntoNode(
+          templateGalleryState.targetNodeId,
+          instantiated,
+          options.includeRoot
+        );
+        if (ok) {
+          setTemplateGalleryState(null);
+          void recordTemplateUsage(template.id);
+          showToast(`🧩 テンプレート「${template.name}」を差し込みました`);
+        } else {
+          showToast('差し込み先のノードが見つかりませんでした');
+        }
+      } catch (err) {
+        showToast(
+          `テンプレートの適用に失敗しました: ${err instanceof Error ? err.message : String(err)}`
+        );
+      }
+    },
+    [templateGalleryState, createNewTab, mergeMapIntoNode, recordTemplateUsage, showToast]
+  );
+
+  const handleConfirmSaveTemplate = useCallback(
+    async (payload: {
+      name: string;
+      description: string;
+      icon: string;
+      scope: 'map' | 'branch';
+      category?: TemplateCategory;
+      group?: string;
+      destination?: 'forest-folder' | 'local';
+      forestFolderPath?: string;
+    }) => {
+      const branchNode =
+        payload.scope === 'branch' && saveTemplateBranchNode
+          ? saveTemplateBranchNode
+          : null;
+      const sourceMap = buildTemplateSourceMapFromNode(map, branchNode);
+
+      if (payload.destination === 'forest-folder' && payload.forestFolderPath) {
+        const targetFolder =
+          workspace.forestFolders.find(f => f.folderPath === payload.forestFolderPath) ||
+          selectedForestFolder;
+        if (targetFolder) {
+          const res = await saveTemplateToForestFolder({
+            forestFolder: targetFolder,
+            name: payload.name,
+            description: payload.description,
+            icon: payload.icon,
+            category: payload.category,
+            group: payload.group,
+            map: sourceMap,
+          });
+          if (res.ok) {
+            setSaveTemplateState(null);
+            showToast(`⭐ 「${targetFolder.name}/_templates/${res.fileName}」に保存しました`);
+          } else {
+            showToast(`テンプレートの保存に失敗しました: ${res.error}`);
+          }
+          return;
+        }
+      }
+
+      const saved = await saveTemplate({
+        name: payload.name,
+        description: payload.description,
+        icon: payload.icon,
+        category: payload.category,
+        group: payload.group,
+        map: sourceMap,
+      });
+      if (saved) {
+        setSaveTemplateState(null);
+        showToast(`⭐ マイテンプレート「${payload.name}」を保存しました`);
+      } else {
+        showToast('テンプレートの保存に失敗しました');
+      }
+    },
+    [
+      map,
+      saveTemplateBranchNode,
+      workspace.forestFolders,
+      selectedForestFolder,
+      saveTemplateToForestFolder,
+      saveTemplate,
+      showToast,
+    ]
+  );
+
+  const handleDeleteCustomTemplate = useCallback(
+    async (templateId: string) => {
+      const target = allTemplates.find(t => t.id === templateId);
+      if (target?.source === 'forest-folder' && target.filePath) {
+        const apiTrash = window.electronAPI?.trashMmFile;
+        if (!apiTrash) return;
+        const res = await apiTrash(target.filePath);
+        if (res.state) {
+          applyWorkspaceState(res.state);
+        }
+        if (res.ok || res.code === 'NOT_FOUND') {
+          removeTabsByFilePath(target.filePath);
+          await refreshFolderTemplates();
+          showToast(`🗑️ テンプレート「${target.fileName || target.name}」をゴミ箱へ移動しました`);
+        } else {
+          showToast(`テンプレートの削除に失敗しました: ${res.error || ''}`);
+        }
+        return;
+      }
+
+      await deleteTemplate(templateId);
+      showToast('🗑️ マイテンプレートを削除しました');
+    },
+    [
+      allTemplates,
+      applyWorkspaceState,
+      removeTabsByFilePath,
+      refreshFolderTemplates,
+      deleteTemplate,
+      showToast,
+    ]
+  );
+
+  const handleEditTemplateFile = useCallback(
+    async (template: MapTemplate) => {
+      if (!template.filePath || !window.electronAPI?.readFileByPath) return;
+      const targetKey = normalizePathForCompare(template.filePath);
+      const existingTab = tabsRef.current.find(
+        t => t.filePath && normalizePathForCompare(t.filePath) === targetKey
+      );
+      if (existingTab) {
+        setActiveTabId(existingTab.id);
+        setTemplateGalleryState(null);
+        setIsForestViewOpen(false);
+        return;
+      }
+
+      const res = await window.electronAPI.readFileByPath(template.filePath);
+      if (res.ok && res.filePath && res.content !== undefined) {
+        openFileInTab(res.filePath, res.content, res.fileName);
+        setFocusedNodeId(null);
+        setTemplateGalleryState(null);
+        setIsForestViewOpen(false);
+        void refreshWorkspace();
+        showToast(`✏️ テンプレートを開きました: ${res.fileName || template.name}`);
+      } else {
+        showToast(`テンプレートファイルを開けませんでした: ${res.error || ''}`);
+      }
+    },
+    [openFileInTab, refreshWorkspace, setActiveTabId, showToast]
+  );
+
+  useEffect(() => {
+    if (templateGalleryState) {
+      void refreshFolderTemplates();
+    }
+  }, [templateGalleryState, refreshFolderTemplates]);
 
   const handleOpenPortalTarget = useCallback(
     (target: PortalOpenTarget) => {
@@ -1601,10 +1857,8 @@ export const App: React.FC = () => {
         isForestViewOpen={isForestViewOpen}
         onCloseForestView={() => setIsForestViewOpen(false)}
         onOpenRelatedOverview={() => handleOpenRelatedOverview(activeTabId)}
-        onNewTab={() => {
-          createNewTab();
-          setIsForestViewOpen(false);
-        }}
+        onNewTab={() => setTemplateGalleryState({ mode: 'new-map' })}
+        onSaveAsTemplate={() => handleOpenSaveTemplateFromNode()}
         isDarkMode={isDarkMode}
         onToggleTheme={toggleDarkMode}
         onUndo={undo}
@@ -1625,7 +1879,6 @@ export const App: React.FC = () => {
         onOpenHelp={() => setIsHelpOpen(true)}
         onOpenAbout={() => setIsAboutOpen(true)}
         onOpenSearcher={() => setIsSearcherOpen(true)}
-        onResetToDefault={resetToDefault}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchResultCount={searchResults.length}
@@ -1691,10 +1944,7 @@ export const App: React.FC = () => {
           setIsForestViewOpen(false);
         }}
         onCloseTab={handleCloseTab}
-        onNewTab={() => {
-          createNewTab();
-          setIsForestViewOpen(false);
-        }}
+        onNewTab={() => setTemplateGalleryState({ mode: 'new-map' })}
         onTogglePinTab={togglePinTab}
         onReorderTabs={reorderTabs}
         isForestViewOpen={isForestViewOpen}
@@ -1733,10 +1983,7 @@ export const App: React.FC = () => {
                 setActiveTabId(tabId);
               }
             }}
-            onNewTab={() => {
-              createNewTab();
-              setIsForestViewOpen(false);
-            }}
+            onNewTab={() => setTemplateGalleryState({ mode: 'new-map' })}
             onCloseOverview={() => setIsForestViewOpen(false)}
             recentFiles={workspace.recentFiles}
             forestFolders={workspace.forestFolders}
@@ -1875,6 +2122,10 @@ export const App: React.FC = () => {
               onOpenPropertiesPanel={() => setIsPropertiesOpen(true)}
               onSplitBranch={nodeId => setSplitTargetNodeId(nodeId)}
               onMergeMap={nodeId => setMergeTargetNodeId(nodeId)}
+              onInsertTemplate={nodeId =>
+                setTemplateGalleryState({ mode: 'insert-branch', targetNodeId: nodeId })
+              }
+              onSaveNodeAsTemplate={nodeId => handleOpenSaveTemplateFromNode(nodeId)}
               expandedPortalNodeIds={expandedPortalNodeIds}
               resolvedPortals={resolvedPortals}
               onTogglePortal={handleTogglePortal}
@@ -2030,6 +2281,54 @@ export const App: React.FC = () => {
         onMergeFromTab={handleMergeFromTab}
         onMergeFromFile={handleMergeFromFile}
         onClose={() => setMergeTargetNodeId(null)}
+      />
+
+      {/* Template Gallery Modal */}
+      <TemplateGalleryModal
+        isOpen={Boolean(templateGalleryState)}
+        mode={templateGalleryState?.mode ?? 'new-map'}
+        templates={allTemplates}
+        templateUsage={templateUsage}
+        targetNodeText={
+          templateInsertTargetNode
+            ? getNodePlainText(templateInsertTargetNode) || '(無題ノード)'
+            : undefined
+        }
+        forestFolders={workspace.forestFolders}
+        selectedForestFolderPath={selectedForestFolder?.folderPath ?? null}
+        isLoadingFolderTemplates={isLoadingFolderTemplates}
+        onSelectForestFolder={selectTemplateForestFolder}
+        onRefreshFolderTemplates={() => void refreshFolderTemplates()}
+        onEditTemplateFile={handleEditTemplateFile}
+        onApplyTemplate={handleApplyTemplate}
+        onDeleteCustomTemplate={handleDeleteCustomTemplate}
+        onOpenSaveTemplate={() => {
+          setTemplateGalleryState(null);
+          handleOpenSaveTemplateFromNode();
+        }}
+        onClose={() => setTemplateGalleryState(null)}
+      />
+
+      {/* Save As Custom Template Modal */}
+      <SaveTemplateModal
+        isOpen={Boolean(saveTemplateState)}
+        mapTitle={getNodePlainText(map.root) || '無題マップ'}
+        mapNodeCount={mapNodeCount}
+        selectedBranchTitle={
+          saveTemplateBranchNode
+            ? getNodePlainText(saveTemplateBranchNode) || '(無題ブランチ)'
+            : null
+        }
+        selectedBranchNodeCount={saveTemplateBranchNodeCount}
+        defaultScope={saveTemplateState?.defaultScope ?? 'map'}
+        forestFolders={workspace.forestFolders}
+        defaultForestFolderPath={selectedForestFolder?.folderPath ?? null}
+        existingFolderTemplateFileNames={folderTemplates
+          .map(t => t.fileName)
+          .filter((name): name is string => Boolean(name))}
+        existingCustomGroups={existingCustomGroups}
+        onConfirmSave={handleConfirmSaveTemplate}
+        onClose={() => setSaveTemplateState(null)}
       />
     </div>
   );

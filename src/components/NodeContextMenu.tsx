@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  BookmarkPlus,
   ChevronRight,
   Clipboard,
   Copy,
@@ -8,6 +9,7 @@ import {
   GitFork,
   GitMerge,
   Layers,
+  LayoutTemplate,
   Link2,
   Palette,
   Pencil,
@@ -50,6 +52,8 @@ interface NodeContextMenuProps {
   onOpenProperties: () => void;
   onSplitBranch?: () => void;
   onMergeMap?: () => void;
+  onInsertTemplate?: () => void;
+  onSaveNodeAsTemplate?: () => void;
   onTogglePortal?: () => void;
   isPortalExpanded?: boolean;
   onDelete: () => void;
@@ -69,8 +73,9 @@ function clampMenuPosition(
 ): { left: number; top: number } {
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const clampedHeight = Math.min(height, Math.max(0, vh - VIEWPORT_MARGIN * 2));
   const maxLeft = Math.max(VIEWPORT_MARGIN, vw - width - VIEWPORT_MARGIN);
-  const maxTop = Math.max(VIEWPORT_MARGIN, vh - height - VIEWPORT_MARGIN);
+  const maxTop = Math.max(VIEWPORT_MARGIN, vh - clampedHeight - VIEWPORT_MARGIN);
   return {
     left: Math.max(VIEWPORT_MARGIN, Math.min(rawX, maxLeft)),
     top: Math.max(VIEWPORT_MARGIN, Math.min(rawY, maxTop)),
@@ -101,6 +106,8 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
   onOpenProperties,
   onSplitBranch,
   onMergeMap,
+  onInsertTemplate,
+  onSaveNodeAsTemplate,
   onTogglePortal,
   isPortalExpanded = false,
   onDelete,
@@ -322,7 +329,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         <span className="context-menu-label">プロパティを表示</span>
       </button>
 
-      {(onSplitBranch || onMergeMap || onTogglePortal) && (
+      {(onSplitBranch || onMergeMap || onTogglePortal || onInsertTemplate || onSaveNodeAsTemplate) && (
         <>
           <div className="context-menu-divider" role="separator" />
           {onTogglePortal && (
@@ -359,6 +366,28 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
             >
               <GitMerge size={14} className="context-menu-icon" />
               <span className="context-menu-label">別マップをここへ合流…</span>
+            </button>
+          )}
+          {onInsertTemplate && (
+            <button
+              type="button"
+              role="menuitem"
+              className="context-menu-item"
+              onClick={() => runAction(onInsertTemplate)}
+            >
+              <LayoutTemplate size={14} className="context-menu-icon" />
+              <span className="context-menu-label">テンプレートから枝を差し込む…</span>
+            </button>
+          )}
+          {onSaveNodeAsTemplate && (
+            <button
+              type="button"
+              role="menuitem"
+              className="context-menu-item"
+              onClick={() => runAction(onSaveNodeAsTemplate)}
+            >
+              <BookmarkPlus size={14} className="context-menu-icon" />
+              <span className="context-menu-label">テンプレートとして保存…</span>
             </button>
           )}
         </>

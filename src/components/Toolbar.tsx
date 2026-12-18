@@ -5,7 +5,6 @@ import {
   Plus,
   Undo2,
   Redo2,
-  Sparkles,
   Search,
   ChevronUp,
   ChevronDown,
@@ -25,6 +24,7 @@ import {
   Clock,
   X,
   Network,
+  BookmarkPlus,
 } from 'lucide-react';
 import type { RecentFileEntry } from '../types/workspace';
 
@@ -33,6 +33,7 @@ interface ToolbarProps {
   onCloseForestView?: () => void;
   onOpenRelatedOverview?: () => void;
   onNewTab?: () => void;
+  onSaveAsTemplate?: () => void;
   isDarkMode?: boolean;
   onToggleTheme?: () => void;
   onUndo: () => void;
@@ -53,7 +54,6 @@ interface ToolbarProps {
   onOpenHelp: () => void;
   onOpenAbout?: () => void;
   onOpenSearcher: () => void;
-  onResetToDefault: () => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   searchResultCount: number;
@@ -89,6 +89,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onCloseForestView,
   onOpenRelatedOverview,
   onNewTab,
+  onSaveAsTemplate,
   isDarkMode = false,
   onToggleTheme,
   onUndo,
@@ -109,7 +110,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onOpenHelp,
   onOpenAbout,
   onOpenSearcher,
-  onResetToDefault,
   searchQuery,
   onSearchChange,
   searchResultCount,
@@ -327,7 +327,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           {onNewTab && (
             <button
               className="toolbar-btn primary-action-btn"
-              title="新しいマインドマップを作成"
+              title="新しいマインドマップを作成 (Ctrl+Shift+N)"
               onClick={onNewTab}
             >
               <Plus size={16} />
@@ -469,6 +469,18 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                     <p>拡大縮小しても劣化しない形式</p>
                   </div>
                 </button>
+              )}
+              {onSaveAsTemplate && (
+                <>
+                  <div className="context-menu-divider" role="separator" />
+                  <button className="export-menu-item" onClick={onSaveAsTemplate}>
+                    <BookmarkPlus size={14} />
+                    <div>
+                      <strong>テンプレートとして保存…</strong>
+                      <p>マイテンプレートに登録して再利用</p>
+                    </div>
+                  </button>
+                </>
               )}
             </div>
           )}
@@ -663,7 +675,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
       <div className="toolbar-spacer" />
 
-      {/* Help & Sample Reset */}
+      {/* Help & Theme */}
       <div className="toolbar-group">
         <button
           className="toolbar-btn icon-only"
@@ -681,17 +693,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
           </button>
         )}
-        <button
-          className="toolbar-btn icon-only secondary"
-          title="初期サンプルマップを復元"
-          onClick={() => {
-            if (confirm('現在のマップ内容を初期サンプルマップで上書きしますか？')) {
-              onResetToDefault();
-            }
-          }}
-        >
-          <Sparkles size={16} />
-        </button>
       </div>
     </header>
   );

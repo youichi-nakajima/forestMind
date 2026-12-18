@@ -22,6 +22,16 @@ interface WorkspaceState {
   lastScannedFolder?: string;
 }
 
+interface CustomTemplateRecord {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  xml: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 interface SettingsStore {
   getLastUsedDir: () => string | undefined;
   saveLastUsedDir: (dirPath: string) => void;
@@ -32,6 +42,13 @@ interface SettingsStore {
   addForestFolder: (folderPath: string) => WorkspaceState;
   removeForestFolder: (folderPath: string) => WorkspaceState;
   saveLastScannedFolder: (folderPath: string) => WorkspaceState;
+  getCustomTemplates: () => Array<CustomTemplateRecord & { category?: string; group?: string }>;
+  saveCustomTemplate: (
+    record: CustomTemplateRecord & { category?: string; group?: string }
+  ) => Array<CustomTemplateRecord & { category?: string; group?: string }>;
+  deleteCustomTemplate: (templateId: string) => CustomTemplateRecord[];
+  getTemplateUsage: () => Record<string, number>;
+  recordTemplateUsage: (templateId: string, now?: number) => Record<string, number>;
 }
 
 interface SettingsStoreModule {
@@ -202,6 +219,87 @@ describe('electron settingsStore', () => {
     ws = store.saveLastScannedFolder(dir2);
     expect(ws.lastScannedFolder).toBe(path.normalize(dir2));
     expect(store.getLastUsedDir()).toBe(path.normalize(dir2));
+  });
+
+  it('saves, updates, caps at 50, deletes customTemplates and preserves other settings', () => {
+    const store = createSettingsStore(settingsFile);
+    const validDir = path.join(tempRoot, 'keep-dir');
+    fs.mkdirSync(validDir, { recursive: true });
+    store.saveLastUsedDir(validDir);
+
+    const sampleXml = '<map version="1.0.1"><node ID="ID_1" TEXT="Root"/></map>';
+    store.saveCustomTemplate({
+      id: 'tpl_a',
+      name: '初回名',
+      description: 'desc',
+      icon: '⭐',
+      xml: sampleXml,
+      createdAt: 100,
+      updatedAt: 100,
+    });
+
+    // Update same id keeps createdAt
+    store.saveCustomTemplate({
+      id: 'tpl_a',
+      name: '更新名',
+      description: 'updated',
+      icon: '🌲',
+      xml: sampleXml,
+      createdAt: 999,
+      updatedAt: 200,
+    });
+
+    let list = store.getCustomTemplates();
+    expect(list).toHaveLength(1);
+    expect(list[0].name).toBe('更新名');
+    expect(list[0].createdAt).toBe(100);
+
+    for (let i = 0; i < 55; i++) {
+      store.saveCustomTemplate({
+        id: `tpl_bulk_${i}`,
+        name: `Bulk ${i}`,
+        description: '',
+        icon: '📋',
+        xml: sampleXml,
+        createdAt: i,
+        updatedAt: i,
+      });
+    }
+    list = store.getCustomTemplates();
+    expect(list).toHaveLength(50);
+    expect(list[0].id).toBe('tpl_bulk_54');
+
+    list = store.deleteCustomTemplate('tpl_bulk_54');
+    expect(list).toHaveLength(49);
+    expect(store.getLastUsedDir()).toBe(path.normalize(validDir));
+  });
+
+  it('persists template category/group and templateUsage with 200-entry cap', () => {
+    const store = createSettingsStore(settingsFile);
+    const sampleXml = '<map version="1.0.1"><node ID="ID_1" TEXT="Root"/></map>';
+
+    store.saveCustomTemplate({
+      id: 'tpl_grouped',
+      name: 'グループ付き',
+      description: '',
+      icon: '📌',
+      category: 'custom',
+      group: '日次ルーチン',
+      xml: sampleXml,
+      createdAt: 100,
+      updatedAt: 100,
+    });
+    const saved = store.getCustomTemplates();
+    expect(saved[0].group).toBe('日次ルーチン');
+    expect(saved[0].category).toBeUndefined();
+
+    for (let i = 1; i <= 210; i++) {
+      store.recordTemplateUsage(`tpl_${i}`, i);
+    }
+    const usage = store.getTemplateUsage();
+    expect(Object.keys(usage)).toHaveLength(200);
+    expect(usage.tpl_210).toBe(210);
+    expect(usage.tpl_1).toBeUndefined();
   });
 });
 

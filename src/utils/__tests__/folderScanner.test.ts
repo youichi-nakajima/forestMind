@@ -19,12 +19,22 @@ interface ScanFolderResult {
   files: ScannedMmFile[];
 }
 
+interface ScanTemplatesResult {
+  forestFolderPath: string;
+  templatesDir: string;
+  files: ScannedMmFile[];
+}
+
 interface FolderScannerModule {
   scanMmDirectory: (rootDir: string) => Promise<ScanFolderResult>;
+  scanForestTemplatesDirectory: (forestFolderPath: string) => Promise<ScanTemplatesResult>;
 }
 
 const require = createRequire(import.meta.url);
-const { scanMmDirectory } = require('../../../electron/folderScanner.cjs') as FolderScannerModule;
+const {
+  scanMmDirectory,
+  scanForestTemplatesDirectory,
+} = require('../../../electron/folderScanner.cjs') as FolderScannerModule;
 
 describe('electron folderScanner', () => {
   let tempRoot: string;
@@ -118,5 +128,30 @@ describe('electron folderScanner', () => {
     const filePath = path.join(tempRoot, 'plain.mm');
     fs.writeFileSync(filePath, '<map/>', 'utf8');
     await expect(scanMmDirectory(filePath)).rejects.toThrow('Path is not a directory');
+  });
+
+  it('excludes _templates directory from normal scanMmDirectory and reads it via scanForestTemplatesDirectory', async () => {
+    const normalMm = path.join(tempRoot, 'main.mm');
+    const templatesDir = path.join(tempRoot, '_templates');
+    const nestedTemplatesDir = path.join(templatesDir, 'weekly');
+    fs.mkdirSync(nestedTemplatesDir, { recursive: true });
+
+    const tpl1 = path.join(templatesDir, '日報.mm');
+    const tpl2 = path.join(nestedTemplatesDir, '振り返り.mm');
+    fs.writeFileSync(normalMm, '<map version="1.0.1"><node ID="1" TEXT="Main"/></map>', 'utf8');
+    fs.writeFileSync(tpl1, '<map version="1.0.1"><node ID="2" TEXT="日報"/></map>', 'utf8');
+    fs.writeFileSync(tpl2, '<map version="1.0.1"><node ID="3" TEXT="振り返り"/></map>', 'utf8');
+
+    const normalScan = await scanMmDirectory(tempRoot);
+    expect(normalScan.files.map(f => f.fileName)).toEqual(['main.mm']);
+
+    const tplScan = await scanForestTemplatesDirectory(tempRoot);
+    expect(tplScan.templatesDir).toBe(path.resolve(templatesDir));
+    expect(tplScan.files.map(f => f.fileName).sort()).toEqual(['振り返り.mm', '日報.mm']);
+
+    const emptyForest = path.join(tempRoot, 'empty-forest');
+    fs.mkdirSync(emptyForest, { recursive: true });
+    const emptyScan = await scanForestTemplatesDirectory(emptyForest);
+    expect(emptyScan.files).toEqual([]);
   });
 });

@@ -108,6 +108,9 @@ export async function scanDirectoryHandle(
           }
         }
       } else if (entry.kind === 'directory') {
+        if (entry.name.toLowerCase() === '_templates') {
+          continue;
+        }
         await traverse(entry as FileSystemDirectoryHandle, relPath);
       }
     }

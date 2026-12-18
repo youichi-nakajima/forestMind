@@ -174,4 +174,23 @@ describe('NodeContextMenu', () => {
     await renderMenu({ onTogglePortal, isPortalExpanded: true });
     expect(findItem('ポータル展開を閉じる')).toBeTruthy();
   });
+
+  it('renders template insert and save actions in context menu', async () => {
+    const onInsertTemplate = vi.fn();
+    const onSaveNodeAsTemplate = vi.fn();
+    await renderMenu({ onInsertTemplate, onSaveNodeAsTemplate });
+
+    const findItem = (label: string) =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')).find(
+        btn => btn.textContent?.includes(label)
+      );
+
+    await act(async () => {
+      findItem('テンプレートから枝を差し込む…')?.click();
+      findItem('テンプレートとして保存…')?.click();
+    });
+
+    expect(onInsertTemplate).toHaveBeenCalledTimes(1);
+    expect(onSaveNodeAsTemplate).toHaveBeenCalledTimes(1);
+  });
 });

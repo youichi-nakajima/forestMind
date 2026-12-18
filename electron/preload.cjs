@@ -27,6 +27,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   confirmUnsaved: title => ipcRenderer.invoke('dialog:confirmUnsaved', title),
   confirmTrashMmFile: payload => ipcRenderer.invoke('dialog:confirmTrashMmFile', payload),
   trashMmFile: filePath => ipcRenderer.invoke('file:trashMmFile', filePath),
+  getCustomTemplates: () => ipcRenderer.invoke('templates:list'),
+  saveCustomTemplate: record => ipcRenderer.invoke('templates:save', record),
+  deleteCustomTemplate: templateId => ipcRenderer.invoke('templates:delete', templateId),
+  getTemplateUsage: () => ipcRenderer.invoke('templates:getUsage'),
+  recordTemplateUsage: templateId => ipcRenderer.invoke('templates:recordUsage', templateId),
+  listForestTemplates: forestFolderPath =>
+    ipcRenderer.invoke('templates:listFolder', forestFolderPath),
+  saveForestTemplate: payload => ipcRenderer.invoke('templates:saveToFolder', payload),
   onRequestClose: callback => {
     const listener = () => callback();
     ipcRenderer.on('app:requestClose', listener);

@@ -52,9 +52,29 @@ function isMmTrashAllowed(
   return false;
 }
 
+function findDeepestContainingDir(targetPath, dirPaths) {
+  if (typeof targetPath !== 'string' || !targetPath.trim() || !Array.isArray(dirPaths)) {
+    return null;
+  }
+  let bestDir = null;
+  let bestLen = -1;
+  for (const dir of dirPaths) {
+    if (typeof dir !== 'string' || !dir.trim()) continue;
+    if (isPathInsideDir(targetPath, dir)) {
+      const len = normalizePathKey(dir).length;
+      if (len > bestLen) {
+        bestLen = len;
+        bestDir = dir;
+      }
+    }
+  }
+  return bestDir;
+}
+
 module.exports = {
   MM_EXT_RE,
   normalizePathKey,
   isPathInsideDir,
+  findDeepestContainingDir,
   isMmTrashAllowed,
 };

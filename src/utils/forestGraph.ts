@@ -93,12 +93,23 @@ export const SEASON_THEMES: Record<SeasonTheme, SeasonThemeInfo> = {
   },
 };
 
+export type ForestGraphNodeSource = 'open-tab' | 'forest-folder' | 'linked-file' | 'same-folder';
+
+export interface DiscoveredForestMap {
+  filePath: string;
+  fileName: string;
+  map: FreeMindMap;
+  modifiedTimeMs?: number;
+  sourceKind: Exclude<ForestGraphNodeSource, 'open-tab'>;
+}
+
 export interface ForestGraphNode {
   id: string;
   tabId?: string;
   filePath?: string;
   map: FreeMindMap;
   title: string;
+  sourceKind: ForestGraphNodeSource;
   isOpenTab: boolean;
   isActiveTab: boolean;
   totalNodes: number;
@@ -218,7 +229,7 @@ function summarizeTree(root: FreeMindNode): {
   return { totalNodes, maxDepth, mainBranches };
 }
 
-function collectMapLinks(root: FreeMindNode): string[] {
+export function collectMapLinks(root: FreeMindNode): string[] {
   const links: string[] = [];
   function walk(node: FreeMindNode) {
     if (node.link && node.link.trim()) {
@@ -268,6 +279,7 @@ export function buildForestGraph(params: {
   tabs: MapTab[];
   activeTabId?: string;
   activeForestFolder?: ActiveForestFolderData | null;
+  discoveredMaps?: DiscoveredForestMap[];
   recentFiles?: RecentFileEntry[];
   nowMs?: number;
   scope?: 'all' | 'related';
@@ -277,6 +289,7 @@ export function buildForestGraph(params: {
     tabs,
     activeTabId,
     activeForestFolder,
+    discoveredMaps = [],
     recentFiles = [],
     nowMs = 0,
     scope = 'all',
@@ -322,6 +335,7 @@ export function buildForestGraph(params: {
       filePath: tab.filePath,
       map: tab.map,
       title: getNodePlainText(tab.map.root) || tab.title || '無題マップ',
+      sourceKind: 'open-tab',
       isOpenTab: true,
       isActiveTab: tab.id === activeTabId,
       totalNodes,
@@ -365,6 +379,7 @@ export function buildForestGraph(params: {
           getNodePlainText(fileItem.map.root) ||
           fileItem.fileName.replace(/\.mm$/i, '') ||
           '無題マップ',
+        sourceKind: 'forest-folder',
         isOpenTab: false,
         isActiveTab: false,
         totalNodes,
@@ -383,6 +398,46 @@ export function buildForestGraph(params: {
       nodes.push(graphNode);
       pathToGraphId.set(pathKey, graphId);
     }
+  }
+
+  for (const item of discoveredMaps) {
+    const pathKey = normalizePathForCompare(item.filePath);
+    if (!pathKey || pathToGraphId.has(pathKey)) continue;
+
+    const graphId = `file:${pathKey}`;
+    const { totalNodes, maxDepth, mainBranches } = summarizeTree(item.map.root);
+    const species = classifyTreeSpecies(totalNodes, maxDepth, 0);
+    const lastModifiedMs =
+      getMapLastModified(item.map) ??
+      item.modifiedTimeMs ??
+      recentOpenedByPath.get(pathKey);
+
+    const graphNode: ForestGraphNode = {
+      id: graphId,
+      filePath: item.filePath,
+      map: item.map,
+      title:
+        getNodePlainText(item.map.root) ||
+        item.fileName.replace(/\.mm$/i, '') ||
+        '無題マップ',
+      sourceKind: item.sourceKind,
+      isOpenTab: false,
+      isActiveTab: false,
+      totalNodes,
+      maxDepth,
+      mainBranches,
+      species,
+      lastModifiedMs,
+      seasonInfo: classifyMapSeason(lastModifiedMs, nowMs),
+      outgoingIds: [],
+      incomingIds: [],
+      x: 0,
+      y: 0,
+      radius: computeSpeciesRadius(species),
+    };
+
+    nodes.push(graphNode);
+    pathToGraphId.set(pathKey, graphId);
   }
 
   const nodeById = new Map(nodes.map(n => [n.id, n]));

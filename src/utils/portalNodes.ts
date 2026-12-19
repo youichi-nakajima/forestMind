@@ -109,7 +109,19 @@ export function resolveRelativeMmPath(
   baseFilePath: string | undefined,
   targetPath: string
 ): string {
-  const trimmedTarget = targetPath.trim();
+  let trimmedTarget = targetPath.trim();
+  if (/^file:\/\//i.test(trimmedTarget)) {
+    let stripped = trimmedTarget.replace(/^file:\/\//i, '');
+    if (/^\/[a-zA-Z]:/.test(stripped)) {
+      stripped = stripped.slice(1);
+    }
+    try {
+      stripped = decodeURIComponent(stripped);
+    } catch {
+      // Keep original stripped string if percent-encoding is malformed
+    }
+    trimmedTarget = stripped;
+  }
   const targetInfo = splitDriveAndSegments(trimmedTarget);
 
   if (targetInfo.isAbsolute || targetInfo.drive) {

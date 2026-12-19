@@ -27,12 +27,22 @@ interface ScanTemplatesResult {
 
 interface FolderScannerModule {
   scanMmDirectory: (rootDir: string) => Promise<ScanFolderResult>;
+  scanMmDirectoryLimited: (
+    rootDir: string,
+    options?: {
+      maxDepth?: number;
+      maxFiles?: number;
+      maxFileBytes?: number;
+      skipTemplatesDir?: boolean;
+    }
+  ) => Promise<ScanFolderResult & { truncated: boolean }>;
   scanForestTemplatesDirectory: (forestFolderPath: string) => Promise<ScanTemplatesResult>;
 }
 
 const require = createRequire(import.meta.url);
 const {
   scanMmDirectory,
+  scanMmDirectoryLimited,
   scanForestTemplatesDirectory,
 } = require('../../../electron/folderScanner.cjs') as FolderScannerModule;
 
@@ -153,5 +163,49 @@ describe('electron folderScanner', () => {
     fs.mkdirSync(emptyForest, { recursive: true });
     const emptyScan = await scanForestTemplatesDirectory(emptyForest);
     expect(emptyScan.files).toEqual([]);
+  });
+
+  it('scans with BFS depth limit, skips excluded/oversized entries, and sets truncated when maxFiles is reached', async () => {
+    const level1Dir = path.join(tempRoot, 'sub1');
+    const level2Dir = path.join(level1Dir, 'sub2');
+    const level3Dir = path.join(level2Dir, 'sub3');
+    const nodeModulesDir = path.join(tempRoot, 'node_modules');
+    const templatesDir = path.join(tempRoot, '_templates');
+
+    fs.mkdirSync(level3Dir, { recursive: true });
+    fs.mkdirSync(nodeModulesDir, { recursive: true });
+    fs.mkdirSync(templatesDir, { recursive: true });
+
+    const smallXml = '<map version="1.0.1"><node ID="1" TEXT="Ok"/></map>';
+    fs.writeFileSync(path.join(tempRoot, 'sibling-a.mm'), smallXml, 'utf8');
+    fs.writeFileSync(path.join(tempRoot, 'sibling-b.mm'), smallXml, 'utf8');
+    fs.writeFileSync(path.join(tempRoot, 'oversized.mm'), 'x'.repeat(200), 'utf8');
+    fs.writeFileSync(path.join(level1Dir, 'depth1.mm'), smallXml, 'utf8');
+    fs.writeFileSync(path.join(level2Dir, 'depth2.mm'), smallXml, 'utf8');
+    fs.writeFileSync(path.join(level3Dir, 'depth3.mm'), smallXml, 'utf8');
+    fs.writeFileSync(path.join(nodeModulesDir, 'pkg.mm'), smallXml, 'utf8');
+    fs.writeFileSync(path.join(templatesDir, 'tpl.mm'), smallXml, 'utf8');
+
+    const bounded = await scanMmDirectoryLimited(tempRoot, {
+      maxDepth: 2,
+      maxFiles: 10,
+      maxFileBytes: 120,
+    });
+    expect(bounded.truncated).toBe(false);
+    expect(bounded.files.map(f => f.fileName).sort()).toEqual([
+      'depth1.mm',
+      'depth2.mm',
+      'sibling-a.mm',
+      'sibling-b.mm',
+    ]);
+
+    // BFS must prioritize root siblings before nested subdirectories when capped
+    const capped = await scanMmDirectoryLimited(tempRoot, {
+      maxDepth: 2,
+      maxFiles: 2,
+      maxFileBytes: 120,
+    });
+    expect(capped.truncated).toBe(true);
+    expect(capped.files.map(f => f.fileName).sort()).toEqual(['sibling-a.mm', 'sibling-b.mm']);
   });
 });

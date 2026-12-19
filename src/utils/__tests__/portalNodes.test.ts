@@ -47,6 +47,12 @@ describe('portalNodes', () => {
     expect(resolveRelativeMmPath('/Users/test/forest/root.mm', './branch.mm')).toBe(
       '/Users/test/forest/branch.mm'
     );
+    expect(resolveRelativeMmPath(undefined, 'file:///C:/forest/My%20Notes/sub.mm')).toBe(
+      'C:/forest/My Notes/sub.mm'
+    );
+    expect(resolveRelativeMmPath(undefined, 'file:///home/user/my%20map.mm')).toBe(
+      '/home/user/my map.mm'
+    );
     expect(normalizePathForCompare('C:\\Forest\\A.mm')).toBe('c:/forest/a.mm');
   });
 

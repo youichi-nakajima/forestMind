@@ -6,12 +6,14 @@ const { createSettingsStore, resolveSaveDefaultPath, sanitizeFileName } = requir
 const {
   TEMPLATES_DIR_NAME,
   scanMmDirectory,
+  scanMmDirectoryLimited,
   scanForestTemplatesDirectory,
 } = require('./folderScanner.cjs');
 const {
   MM_EXT_RE,
   normalizePathKey: pathKey,
   isPathInsideDir,
+  findDeepestContainingDir,
   isMmTrashAllowed,
 } = require('./fileSecurity.cjs');
 
@@ -25,6 +27,7 @@ let settingsStore = null;
 // so that compromised renderer content cannot write arbitrary files.
 const writableFilePaths = new Set();
 const READABLE_EXT_RE = /\.(mm|md|txt)$/i;
+const MAX_GRAPH_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_TEMPLATE_FILE_BYTES = 2 * 1024 * 1024;
 
 function isAuthorizedForestFolder(folderPath) {
@@ -188,6 +191,28 @@ function resolveTargetFilePath(rawTarget, baseFilePath) {
   return path.resolve(target);
 }
 
+function resolveTargetFilePathWithFallback(rawTarget, baseFilePath) {
+  const initial = resolveTargetFilePath(rawTarget, baseFilePath);
+  if (initial && fs.existsSync(initial)) {
+    return initial;
+  }
+  const trimmed = (rawTarget || '').trim();
+  if (trimmed && !/^file:\/\//i.test(trimmed) && trimmed.includes('%')) {
+    try {
+      const decoded = decodeURIComponent(trimmed);
+      if (decoded !== trimmed) {
+        const candidate = resolveTargetFilePath(decoded, baseFilePath);
+        if (candidate && fs.existsSync(candidate)) {
+          return candidate;
+        }
+      }
+    } catch {
+      // Ignore malformed percent-encoding and fall back to initial resolved path
+    }
+  }
+  return initial;
+}
+
 app.whenReady().then(() => {
   settingsStore = createSettingsStore(path.join(app.getPath('userData'), 'settings.json'));
 
@@ -295,6 +320,150 @@ app.whenReady().then(() => {
         ok: false,
         error: err instanceof Error ? err.message : String(err),
         resolvedPath: resolved,
+      };
+    }
+  });
+
+  ipcMain.handle('graph:readMmFile', (_event, targetPath, baseFilePath) => {
+    const resolved = resolveTargetFilePathWithFallback(
+      typeof targetPath === 'string' ? targetPath : '',
+      typeof baseFilePath === 'string' ? baseFilePath : undefined
+    );
+    if (!resolved || !MM_EXT_RE.test(resolved)) {
+      return {
+        ok: false,
+        code: 'INVALID_TYPE',
+        error: '.mm ファイルのみ読み込めます',
+        resolvedPath: resolved,
+      };
+    }
+    let fileStat;
+    try {
+      fileStat = fs.statSync(resolved);
+    } catch {
+      return {
+        ok: false,
+        code: 'NOT_FOUND',
+        error: 'ファイルが見つかりません',
+        resolvedPath: resolved,
+      };
+    }
+    if (!fileStat.isFile()) {
+      return {
+        ok: false,
+        code: 'NOT_FOUND',
+        error: 'ファイルが見つかりません',
+        resolvedPath: resolved,
+      };
+    }
+    if (fileStat.size > MAX_GRAPH_FILE_BYTES) {
+      return {
+        ok: false,
+        code: 'TOO_LARGE',
+        error: 'ファイルサイズが大きすぎるため自動読み込みをスキップしました',
+        resolvedPath: resolved,
+      };
+    }
+    try {
+      const xmlContent = fs.readFileSync(resolved, 'utf8');
+      return {
+        ok: true,
+        filePath: resolved,
+        fileName: path.basename(resolved),
+        xmlContent,
+        fileSize: fileStat.size,
+        modifiedTimeMs: Math.round(fileStat.mtimeMs),
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        code: 'READ_FAILED',
+        error: err instanceof Error ? err.message : String(err),
+        resolvedPath: resolved,
+      };
+    }
+  });
+
+  ipcMain.handle('graph:scanContextFolder', async (_event, anchorFilePath) => {
+    if (typeof anchorFilePath !== 'string' || !anchorFilePath.trim()) {
+      return { ok: false, code: 'NOT_ALLOWED', error: '基準ファイルパスが不正です' };
+    }
+    const trimmed = anchorFilePath.trim();
+    if (!MM_EXT_RE.test(trimmed)) {
+      return { ok: false, code: 'NOT_ALLOWED', error: '.mm ファイルのみ対象です' };
+    }
+    const resolved = path.resolve(trimmed);
+    const currentState = settingsStore?.getWorkspaceState() || {
+      recentFiles: [],
+      forestFolders: [],
+    };
+
+    // Case ②A: Anchor file lives inside a registered Forest Folder (deepest match wins)
+    const matchedForestFolder = findDeepestContainingDir(
+      resolved,
+      currentState.forestFolders.map(f => f.folderPath)
+    );
+    if (matchedForestFolder) {
+      const resolvedFolder = path.resolve(matchedForestFolder);
+      try {
+        if (fs.existsSync(resolvedFolder) && fs.statSync(resolvedFolder).isDirectory()) {
+          const res = await scanMmDirectory(resolvedFolder);
+          return {
+            ok: true,
+            source: 'forest-folder',
+            folderPath: res.rootDir,
+            folderName: res.dirName,
+            files: res.files,
+            truncated: false,
+          };
+        }
+      } catch (err) {
+        return {
+          ok: false,
+          code: 'SCAN_FAILED',
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+
+    // Case ②B: Unregistered same-folder fallback (read-only, authorized anchors only)
+    const anchorKey = pathKey(resolved);
+    const isAuthorizedAnchor =
+      isWriteAllowed(resolved) ||
+      currentState.recentFiles.some(r => r?.filePath && pathKey(r.filePath) === anchorKey) ||
+      Boolean(currentState.lastScannedFolder && isPathInsideDir(resolved, currentState.lastScannedFolder));
+
+    if (!isAuthorizedAnchor) {
+      return {
+        ok: false,
+        code: 'NOT_ALLOWED',
+        error: 'このファイルの周辺フォルダ参照は許可されていません',
+      };
+    }
+
+    const parentDir = path.dirname(resolved);
+    try {
+      if (!fs.existsSync(parentDir) || !fs.statSync(parentDir).isDirectory()) {
+        return { ok: false, code: 'NOT_FOUND', error: '親フォルダが見つかりません' };
+      }
+      const res = await scanMmDirectoryLimited(parentDir, {
+        maxDepth: 2,
+        maxFiles: 150,
+        skipTemplatesDir: true,
+      });
+      return {
+        ok: true,
+        source: 'same-folder',
+        folderPath: res.rootDir,
+        folderName: res.dirName,
+        files: res.files,
+        truncated: res.truncated,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        code: 'SCAN_FAILED',
+        error: err instanceof Error ? err.message : String(err),
       };
     }
   });

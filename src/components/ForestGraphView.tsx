@@ -9,6 +9,11 @@ import {
   type ForestGraphNode,
   type SeasonTheme,
 } from '../utils/forestGraph';
+import {
+  discoverRelatedForestMaps,
+  EMPTY_RELATED_DISCOVERY,
+  type RelatedGraphDiscoveryResult,
+} from '../utils/relatedGraphDiscovery';
 import { ForestTreeIcon } from './ForestTreeIcon';
 import {
   ArrowLeftRight,
@@ -85,6 +90,10 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [isPanning, setIsPanning] = useState(false);
+  const [discoveryResult, setDiscoveryResult] = useState<RelatedGraphDiscoveryResult>(
+    EMPTY_RELATED_DISCOVERY
+  );
+  const [isDiscoveringRelated, setIsDiscoveringRelated] = useState(false);
 
   const cameraRef = useRef({ x: 0, y: 0, scale: 1 });
   const cameraGroupRef = useRef<SVGGElement>(null);
@@ -116,18 +125,84 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
     onScopeChange?.(nextScope);
   };
 
+  useEffect(() => {
+    const readMmFile = window.electronAPI?.readMmFileForGraph;
+    const scanContextFolder = window.electronAPI?.scanContextFolderForGraph;
+    if (!readMmFile && !scanContextFolder) return;
+
+    const controller = new AbortController();
+
+    const runDiscovery = async () => {
+      setIsDiscoveringRelated(true);
+      try {
+        const result = await discoverRelatedForestMaps({
+          tabs,
+          activeTabId,
+          activeForestFolder,
+          scope,
+          anchorNodeId: effectiveAnchorNodeId,
+          readMmFile,
+          scanContextFolder,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setDiscoveryResult(result);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsDiscoveringRelated(false);
+        }
+      }
+    };
+
+    void runDiscovery();
+    return () => {
+      controller.abort();
+    };
+  }, [tabs, activeTabId, activeForestFolder, scope, effectiveAnchorNodeId]);
+
+  const autoDiscoveryPillText = useMemo(() => {
+    const parts: string[] = [];
+    if (discoveryResult.contextSource === 'forest-folder' && discoveryResult.contextFolderName) {
+      parts.push(`自動参照: ${discoveryResult.contextFolderName}`);
+    } else if (
+      discoveryResult.contextSource === 'same-folder' &&
+      discoveryResult.contextFolderName
+    ) {
+      parts.push(`同一フォルダ参照: ${discoveryResult.contextFolderName}`);
+    }
+    if (discoveryResult.linkedFileCount > 0) {
+      parts.push(
+        parts.length > 0
+          ? `＋リンク先 ${discoveryResult.linkedFileCount}件`
+          : `リンク先自動読込: ${discoveryResult.linkedFileCount}件`
+      );
+    }
+    return parts.join(' ');
+  }, [discoveryResult]);
+
   const graph = useMemo(
     () =>
       buildForestGraph({
         tabs,
         activeTabId,
         activeForestFolder,
+        discoveredMaps: discoveryResult.discoveredMaps,
         recentFiles,
         nowMs,
         scope,
         focusNodeId: effectiveAnchorNodeId,
       }),
-    [tabs, activeTabId, activeForestFolder, recentFiles, nowMs, scope, effectiveAnchorNodeId]
+    [
+      tabs,
+      activeTabId,
+      activeForestFolder,
+      discoveryResult.discoveredMaps,
+      recentFiles,
+      nowMs,
+      scope,
+      effectiveAnchorNodeId,
+    ]
   );
 
   const nodeMap = useMemo(() => new Map(graph.nodes.map(n => [n.id, n])), [graph.nodes]);
@@ -356,6 +431,26 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
                 </button>
               )}
             </div>
+          )}
+
+          {isDiscoveringRelated ? (
+            <div className="forest-discovery-loading-pill" role="status">
+              <span>関連マップを探索中…</span>
+            </div>
+          ) : (
+            !activeForestFolder &&
+            autoDiscoveryPillText && (
+              <div
+                className="forest-auto-discovery-pill"
+                title={
+                  discoveryResult.contextFolderPath ||
+                  'リンク先の .mm ファイルを自動で読み込んでいます'
+                }
+              >
+                <Folder size={13} />
+                <span>{autoDiscoveryPillText}</span>
+              </div>
+            )
           )}
 
           <button
@@ -661,7 +756,11 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
                             dominantBaseline="central"
                             className="forest-node-label-text"
                           >
-                            {node.isOpenTab ? '' : '📁 '}
+                            {node.isOpenTab
+                              ? ''
+                              : node.sourceKind === 'linked-file'
+                                ? '🔗 '
+                                : '📁 '}
                             {labelText}
                           </text>
                         </g>
@@ -708,7 +807,11 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
                     ? '現在編集中のタブ'
                     : selectedNode.isOpenTab
                       ? '開いているタブ'
-                      : '森フォルダ内の .mm'}
+                      : selectedNode.sourceKind === 'linked-file'
+                        ? 'リンク先の .mm（自動読込）'
+                        : selectedNode.sourceKind === 'same-folder'
+                          ? '同一フォルダ内の .mm（自動参照）'
+                          : '森フォルダ内の .mm'}
                 </div>
                 <h4 className="inspector-title">{selectedNode.title}</h4>
               </div>
@@ -739,7 +842,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
             <div className="inspector-modified">
               最終更新: {formatModifiedDate(selectedNode.lastModifiedMs)}
             </div>
-            {scope === 'related' && graph.nodes.length === 1 && (
+            {scope === 'related' && graph.nodes.length === 1 && !isDiscoveringRelated && (
               <div className="inspector-scope-note">
                 リンクされている他マップがないため、このマップのみ表示中です。
               </div>
@@ -819,7 +922,10 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
                 <span>このマップを開く</span>
                 <ArrowRight size={14} />
               </button>
-              {onTrashMapFile && selectedNode.filePath && /\.mm$/i.test(selectedNode.filePath) && (
+              {onTrashMapFile &&
+                selectedNode.filePath &&
+                /\.mm$/i.test(selectedNode.filePath) &&
+                (selectedNode.isOpenTab || selectedNode.sourceKind === 'forest-folder') && (
                 <button
                   type="button"
                   className="toolbar-btn inspector-trash-btn"

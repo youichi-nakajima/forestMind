@@ -6366,6 +6366,29 @@ body {
   font-weight: 600;
 }
 
+.forest-auto-discovery-pill,
+.forest-discovery-loading-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.forest-auto-discovery-pill {
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+}
+
+.forest-discovery-loading-pill {
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+}
+
 .forest-active-folder-clear {
   display: inline-flex;
   align-items: center;
@@ -6414,6 +6437,18 @@ body {
   background-color: rgba(6, 78, 59, 0.45);
   border-color: rgba(52, 211, 153, 0.45);
   color: #a7f3d0;
+}
+
+.app-container.theme-dark .forest-auto-discovery-pill {
+  background-color: rgba(30, 58, 138, 0.45);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #bfdbfe;
+}
+
+.app-container.theme-dark .forest-discovery-loading-pill {
+  background-color: rgba(51, 65, 85, 0.65);
+  border-color: #475569;
+  color: #cbd5e1;
 }
 
 .app-container.theme-dark .forest-active-folder-clear {

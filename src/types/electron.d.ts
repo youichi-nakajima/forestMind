@@ -130,6 +130,37 @@ export type ElectronSaveForestTemplateResult =
       error: string;
     };
 
+export type ElectronGraphReadMmResult =
+  | {
+      ok: true;
+      filePath: string;
+      fileName: string;
+      xmlContent: string;
+      fileSize: number;
+      modifiedTimeMs?: number;
+    }
+  | {
+      ok: false;
+      code?: 'INVALID_TYPE' | 'NOT_FOUND' | 'TOO_LARGE' | 'READ_FAILED';
+      error: string;
+      resolvedPath?: string | null;
+    };
+
+export type ElectronGraphContextScanResult =
+  | {
+      ok: true;
+      source: 'forest-folder' | 'same-folder';
+      folderPath: string;
+      folderName: string;
+      files: ElectronScannedMmFile[];
+      truncated: boolean;
+    }
+  | {
+      ok: false;
+      code?: 'NOT_ALLOWED' | 'NOT_FOUND' | 'SCAN_FAILED';
+      error: string;
+    };
+
 export interface ElectronAPI {
   isElectron: boolean;
   getAppInfo?: () => Promise<ElectronAppInfo>;
@@ -137,6 +168,11 @@ export interface ElectronAPI {
   onOpenFile: (callback: (payload: ElectronFilePayload) => void) => () => void;
   openMmFile: () => Promise<ElectronFilePayload | null>;
   readFileByPath: (targetPath: string, baseFilePath?: string) => Promise<ElectronReadPathResult>;
+  readMmFileForGraph?: (
+    targetPath: string,
+    baseFilePath?: string
+  ) => Promise<ElectronGraphReadMmResult>;
+  scanContextFolderForGraph?: (anchorFilePath: string) => Promise<ElectronGraphContextScanResult>;
   saveFile: (
     filePath: string,
     content: string,

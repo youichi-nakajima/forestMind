@@ -551,4 +551,141 @@ describe('ForestOverview', () => {
     expect(onSelectTabAndNode).toHaveBeenCalledWith('tab_task', 'ID_TASK_1');
     expect(onCloseOverview).toHaveBeenCalledTimes(1);
   });
+
+  it('auto-discovers unopened linked and backlinking .mm maps in related graph scope and guards trash action', async () => {
+    const prevElectronAPI = window.electronAPI;
+    const readMmFileForGraph = vi.fn(async (targetPath: string) => {
+      if (targetPath === '../external/target.mm') {
+        return {
+          ok: true as const,
+          filePath: 'C:\\external\\target.mm',
+          fileName: 'target.mm',
+          xmlContent: '<map version="1.0.1"><node ID="ID_EXT" TEXT="External Linked Map"/></map>',
+          fileSize: 80,
+          modifiedTimeMs: 1_700_000_000_000,
+        };
+      }
+      return { ok: false as const, code: 'NOT_FOUND' as const, error: 'not found' };
+    });
+    const scanContextFolderForGraph = vi.fn(async () => ({
+      ok: true as const,
+      source: 'same-folder' as const,
+      folderPath: 'C:\\notes',
+      folderName: 'notes',
+      truncated: false,
+      files: [
+        {
+          filePath: 'C:\\notes\\backlink.mm',
+          fileName: 'backlink.mm',
+          relativePath: '.',
+          xmlContent:
+            '<map version="1.0.1"><node ID="ID_BL" TEXT="Backlink Sibling">' +
+            '<node ID="ID_BL_LINK" TEXT="ref" LINK="./anchor.mm"/>' +
+            '</node></map>',
+          fileSize: 90,
+          modifiedTimeMs: 1_700_000_000_000,
+        },
+      ],
+    }));
+
+    window.electronAPI = {
+      isElectron: true,
+      getInitialFile: vi.fn(),
+      onOpenFile: vi.fn(() => () => {}),
+      openMmFile: vi.fn(),
+      readFileByPath: vi.fn(),
+      saveFile: vi.fn(),
+      saveMmFileDialog: vi.fn(),
+      pickTargetMmFile: vi.fn(),
+      confirmUnsaved: vi.fn(),
+      onRequestClose: vi.fn(() => () => {}),
+      confirmAppClose: vi.fn(),
+      readMmFileForGraph,
+      scanContextFolderForGraph,
+    };
+
+    try {
+      const anchorMap = makeMap('ID_ANCHOR', 'Anchor Map', 'External Link');
+      anchorMap.root.children[0].link = '../external/target.mm';
+      const onOpenScannedMap = vi.fn();
+      const onTrashMapFile = vi.fn();
+
+      root = createRoot(container);
+      await act(async () => {
+        root!.render(
+          <ForestOverview
+            tabs={[
+              {
+                id: 'tab_anchor',
+                title: 'Anchor Map',
+                filePath: 'C:\\notes\\anchor.mm',
+                map: anchorMap,
+                past: [],
+                future: [],
+                selectedNodeId: 'ID_ANCHOR',
+              },
+            ]}
+            activeTabId="tab_anchor"
+            viewMode="graph"
+            graphScope="related"
+            graphScopeFocusNodeId="tab:tab_anchor"
+            onSelectTabAndNode={vi.fn()}
+            onNewTab={vi.fn()}
+            onCloseOverview={vi.fn()}
+            onOpenScannedMap={onOpenScannedMap}
+            onTrashMapFile={onTrashMapFile}
+          />
+        );
+      });
+
+      // Wait for async discovery effect to settle
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(scanContextFolderForGraph).toHaveBeenCalledWith('C:\\notes\\anchor.mm');
+      expect(readMmFileForGraph).toHaveBeenCalledWith(
+        '../external/target.mm',
+        'C:\\notes\\anchor.mm'
+      );
+
+      const pill = container.querySelector('.forest-auto-discovery-pill');
+      expect(pill?.textContent).toContain('同一フォルダ参照: notes');
+      expect(pill?.textContent).toContain('＋リンク先 1件');
+
+      const inspector = container.querySelector('.forest-graph-inspector')!;
+      expect(inspector.textContent).toContain('External Linked Map');
+      expect(inspector.textContent).toContain('Backlink Sibling');
+
+      // Select auto-loaded linked file node: badge must reflect linked-file and trash must be hidden
+      const linkedChip = Array.from(
+        container.querySelectorAll<HTMLButtonElement>('.inspector-link-chip.outgoing')
+      ).find(btn => btn.textContent?.includes('External Linked Map'));
+      expect(linkedChip).toBeTruthy();
+
+      await act(async () => {
+        linkedChip?.click();
+      });
+
+      expect(container.querySelector('.inspector-source-badge')?.textContent).toBe(
+        'リンク先の .mm（自動読込）'
+      );
+      expect(container.querySelector('.inspector-trash-btn')).toBeNull();
+
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('.inspector-open-btn')?.click();
+      });
+      expect(onOpenScannedMap).toHaveBeenCalledWith(
+        expect.objectContaining({
+          root: expect.objectContaining({ id: 'ID_EXT' }),
+        }),
+        'External Linked Map',
+        'ID_EXT',
+        'C:\\external\\target.mm'
+      );
+    } finally {
+      window.electronAPI = prevElectronAPI;
+    }
+  });
 });

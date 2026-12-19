@@ -372,4 +372,76 @@ describe('forestGraph', () => {
     // tab_source (file link) + tab_unsaved (forest:// link) + folder-source (relative ../target.mm) = 3
     expect(count).toBe(3);
   });
+
+  it('merges discoveredMaps with sourceKind metadata, deduplicates against open tabs, and filters unrelated same-folder siblings in related scope', () => {
+    const anchorMap = makeChainMap('Anchor', 1, '../external/linked.mm');
+    const linkedMap = makeChainMap('Linked', 1);
+    const backlinkMap = makeChainMap('Backlink', 1, './anchor.mm');
+    const unrelatedMap = makeChainMap('Unrelated', 1);
+
+    const tabs: MapTab[] = [
+      {
+        id: 'tab_anchor',
+        title: 'Anchor',
+        filePath: 'C:\\docs\\anchor.mm',
+        map: anchorMap,
+        past: [],
+        future: [],
+        selectedNodeId: 'Anchor_n0',
+      },
+    ];
+
+    const discoveredMaps = [
+      // Duplicate of open tab should be ignored (open tab takes precedence)
+      {
+        filePath: 'C:\\docs\\anchor.mm',
+        fileName: 'anchor.mm',
+        map: makeChainMap('Stale Anchor', 1),
+        sourceKind: 'same-folder' as const,
+      },
+      {
+        filePath: 'C:\\external\\linked.mm',
+        fileName: 'linked.mm',
+        map: linkedMap,
+        sourceKind: 'linked-file' as const,
+      },
+      {
+        filePath: 'C:\\docs\\backlink.mm',
+        fileName: 'backlink.mm',
+        map: backlinkMap,
+        sourceKind: 'same-folder' as const,
+      },
+      {
+        filePath: 'C:\\docs\\unrelated.mm',
+        fileName: 'unrelated.mm',
+        map: unrelatedMap,
+        sourceKind: 'same-folder' as const,
+      },
+    ];
+
+    const allGraph = buildForestGraph({
+      tabs,
+      activeTabId: 'tab_anchor',
+      discoveredMaps,
+      scope: 'all',
+    });
+    expect(allGraph.nodes).toHaveLength(4);
+    expect(allGraph.nodes.find(n => n.tabId === 'tab_anchor')?.sourceKind).toBe('open-tab');
+    expect(allGraph.nodes.find(n => n.title === 'Linked Root')?.sourceKind).toBe('linked-file');
+    expect(allGraph.nodes.find(n => n.title === 'Backlink Root')?.sourceKind).toBe('same-folder');
+
+    const relatedGraph = buildForestGraph({
+      tabs,
+      activeTabId: 'tab_anchor',
+      discoveredMaps,
+      scope: 'related',
+      focusNodeId: 'tab:tab_anchor',
+    });
+    expect(relatedGraph.nodes.map(n => n.title).sort()).toEqual([
+      'Anchor Root',
+      'Backlink Root',
+      'Linked Root',
+    ]);
+    expect(relatedGraph.edges).toHaveLength(2);
+  });
 });

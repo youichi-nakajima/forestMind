@@ -6,10 +6,12 @@ const require = createRequire(import.meta.url);
 const {
   normalizePathKey,
   isPathInsideDir,
+  findDeepestContainingDir,
   isMmTrashAllowed,
 } = require('../../../electron/fileSecurity.cjs') as {
   normalizePathKey: (filePath: string) => string;
   isPathInsideDir: (targetPath: string, dirPath: string) => boolean;
+  findDeepestContainingDir: (targetPath: string, dirPaths: string[]) => string | null;
   isMmTrashAllowed: (
     filePath: string,
     opts?: {
@@ -84,5 +86,24 @@ describe('fileSecurity', () => {
     ).toBe(false);
 
     expect(isMmTrashAllowed('', { writableFileKeys })).toBe(false);
+  });
+
+  it('finds the deepest containing directory while rejecting sibling prefix lookalikes', () => {
+    const outerDir = path.resolve('forest');
+    const nestedDir = path.join(outerDir, 'work');
+    const siblingDir = `${outerDir}-other`;
+    const targetInNested = path.join(nestedDir, 'project', 'plan.mm');
+    const targetInOuter = path.join(outerDir, 'notes.mm');
+    const targetInSibling = path.join(siblingDir, 'other.mm');
+
+    expect(findDeepestContainingDir(targetInNested, [outerDir, nestedDir, siblingDir])).toBe(
+      nestedDir
+    );
+    expect(findDeepestContainingDir(targetInOuter, [outerDir, nestedDir, siblingDir])).toBe(
+      outerDir
+    );
+    expect(findDeepestContainingDir(targetInSibling, [outerDir, nestedDir])).toBeNull();
+    expect(findDeepestContainingDir(outerDir, [outerDir])).toBeNull();
+    expect(findDeepestContainingDir('', [outerDir])).toBeNull();
   });
 });

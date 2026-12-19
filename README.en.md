@@ -24,7 +24,7 @@ A modern **FreeMind 1.0.1 compatible** mind map editor. Running both in the brow
 - **Keyboard Reordering** (`Alt+↑` / `Alt+↓`): reorder sibling nodes without touching the mouse
 - **Drag & Drop Visual Guide**: highlights the drop target with a badge and glow to prevent mistakes
 - **Dark Theme**: one-click toggle between light and dark modes from the toolbar (🌙 / ☀️)
-- **Quick Styling, Icons & Attribute Tags**: press `1`–`6` to apply/toggle color presets (`0` to clear), `Alt+1`–`9` for built-in icons, or `Q` / `Ctrl+K` to open the floating palette for priority/status attribute tags across single or `Ctrl+Click` multi-selected nodes (with automatic high-contrast dark mode rendering)
+- **Quick Styling, Icons, Attribute Tags & Due Dates**: press `1`–`6` to apply/toggle color presets (`0` to clear), `Alt+1`–`9` for built-in icons, or `Q` / `Ctrl+K` to open the floating palette for priority/status attribute tags and due date presets (`Today` / `Tomorrow` / `+7 days` / date picker / clear) across single or `Ctrl+Click` multi-selected nodes (with automatic high-contrast dark mode rendering)
 - **Node Context Menu & Node Link Copy**: right-click any node (or press `Shift+F10`) for quick editing, cloning, focus, styling, and **"Copy Link to This Node"** (`.mm#NODE_ID` or `forest://TAB_ID#NODE_ID`) to jump directly to specific nodes
 - **In-Map Spotlight Filter (`Ctrl+Shift+L`)**: filter nodes by quick color, icon, and priority/status attributes, highlighting matches and ancestor paths while dimming others (with `+N` hidden-match badges on folded branches and next/prev jump)
 - **Focus Mode / Branch Hoist (`Ctrl+Shift+F`)**: temporarily hoist the selected branch as the root for distraction-free editing, with a top breadcrumb bar to step back to any ancestor or exit (`Esc`)
@@ -61,9 +61,10 @@ Edit details of the selected node in the right-side inspector:
 - **Safe Map Deletion (OS Trash / Recycle Bin)**: move saved `.mm` files to the OS Trash from Forest View cards, the Overview Inspector, or the tab context menu, with unsaved-changes and incoming backlink warnings plus automatic tab, recent-file, and folder cleanup
 - **Branch Split & Merge**: extract a large branch (or currently focused subtree) into a new standalone `.mm` file or tab via the context menu (updating the origin node with a relative `.mm` / `forest://` link, with optional branch collapse), or merge another open tab / external `.mm` file cleanly under any node with automatic ID remapping
 - **Tree-to-Tree Portal Preview (Ghost Nodes)**: toggle inline read-only ghost subtree previews right on the canvas for nodes linking to external `.mm` (`#NODE_ID` supported) or `forest://` maps, enclosed in a dashed portal container with one-click jump to open in its own tab
-- **Forest View (`カード表示` / `俯瞰表示`)**:
+- **Forest View (`カード表示` / `俯瞰表示` / `タスク一覧`)**:
   - **Cards View**: node count, max depth, main topic preview, and deduplicated cross-search across open tabs and active Forest Folders
   - **Forest Overview Map** (toggled inside Forest View or via `Ctrl+Shift+G`): **6 botanical tree SVG species** classified by scale/depth/hub links, 4-stage rolling **Season Colors** (this week / this month / this year / older than 1 year in deep maple red, using XML timestamps or OS file mtime), 2D great-forest layout with topographic ridge waves, fullscreen mode (`F` / `Esc`), smooth pan & cursor-anchored wheel zoom, **Full Forest vs. Related Network** scope toggle (with one-click entry from the map toolbar or tab context menu), active Forest Folder clear chip, and a right-side inspector panel
+    - **Auto-Discovery of Unopened Related Maps (v2.2.0)**: in the Desktop app, unopened `.mm` link targets are automatically loaded recursively (`🔗` icon), and Related Overview safely scans the matching registered Forest Folder or lightweight same-folder context (read-only, without altering write permissions or recent files) to surface backlinks from unopened files
 
 ### 🧩 Map Templates & Forest `_templates/` Sync (v2.1.0)
 
@@ -77,6 +78,15 @@ Edit details of the selected node in the right-side inspector:
 - **Insert Template as Branch**: insert any template subtree under the selected node from the node context menu (with an option to include/exclude the template root, undoable via `Ctrl+Z`)
 - **Placeholder Auto-Expansion & ID Remapping**: automatically expands `{{date}}`, `{{datetime}}`, `{{time}}`, `{{year}}`, `{{month}}`, `{{day}}`, `{{weekday}}`, and `{{title}}` in node text, notes, and attributes while remapping all node IDs uniquely
 - **Recent Usage Sorting**: persists template usage history and automatically floats recently used templates to the top with a recent-use badge
+
+### ✅ Cross-Forest Tasks View & Due Dates (v2.2.0)
+
+- **Quick Access**: toggle via the Forest View **`タスク一覧`** tab (with an incomplete task count badge) or **`Ctrl+Shift+T`**
+- **Attribute-Tagged Task Extraction**: collects and deduplicates nodes tagged with `ステータス` (Status), `優先度` (Priority), or `期限` (Due Date) across all open tabs and active Forest Folder `.mm` files (icon-only nodes are skipped)
+- **List & 4-Column Kanban Board**: switch between List view and a drag-and-drop Kanban board (`未着手` / `進行中` / `確認待ち` / `完了`)
+- **Filters & Sorting**: keyword search, incomplete-only toggle, status, priority, due date filter (all / overdue / today / within 7 days / has due date), map filter, and sorting (due date / priority / modified / map)
+- **Inline Editing & Direct `.mm` Save**: update completion, status, priority, and due date directly from the list; in the Desktop app, changes to unopened Forest Folder `.mm` files are saved directly to disk (with one-click jump to the source map & node)
+- **Due Date Editing**: quickly set `期限` using `Today`, `Tomorrow`, `+7 days`, date picker, or clear in the Quick Style Palette (`Q` / `Ctrl+K`) and Node Properties Panel
 
 ### ▶️ Presentation Mode (Thought Replay)
 
@@ -142,7 +152,7 @@ Scan a local folder recursively to search across `.mm` files:
 | `0` | Clear node colors |
 | `Alt` + `1` – `9` | Toggle built-in FreeMind icon |
 | `Alt` + `0` | Clear all node icons |
-| `Q` / `Ctrl` + `K` | Toggle floating quick style palette |
+| `Q` / `Ctrl` + `K` | Toggle floating quick style palette (colors, icons, tags, due date) |
 | `Ctrl` + Click | Multi-select / deselect nodes |
 
 ### Navigation & View
@@ -154,6 +164,7 @@ Scan a local folder recursively to search across `.mm` files:
 | `Space` | Fold / unfold node |
 | `Ctrl` + `Shift` + `F` | Toggle Focus Mode (Hoist) on selected branch |
 | `Ctrl` + `Shift` + `G` | Toggle Forest Overview Map |
+| `Ctrl` + `Shift` + `T` | Toggle Cross-Forest Tasks View (List / Kanban Board) |
 | `Ctrl` + `Shift` + `N` | Create new map / open template gallery |
 | `F` / `Esc` (in Overview Map) | Toggle / exit fullscreen view |
 | `Ctrl` + `0` | Fit map to screen |

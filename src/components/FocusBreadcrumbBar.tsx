@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronRight, Focus, GitFork, X } from 'lucide-react';
+import { useI18n } from '../i18n/context';
 import type { FocusBreadcrumb } from '../utils/focusMode';
 
 interface FocusBreadcrumbBarProps {
@@ -15,19 +16,20 @@ export const FocusBreadcrumbBar: React.FC<FocusBreadcrumbBarProps> = ({
   onExitFocus,
   onSplitFocusedBranch,
 }) => {
+  const { t } = useI18n();
   if (breadcrumbs.length === 0) return null;
 
   return (
     <nav
       className="focus-breadcrumb-bar"
-      aria-label="フォーカスモードのパンくず"
+      aria-label={t('focusBar.ariaLabel')}
       onMouseDown={e => e.stopPropagation()}
       onWheel={e => e.stopPropagation()}
       onClick={e => e.stopPropagation()}
     >
       <span className="focus-breadcrumb-badge">
         <Focus size={13} />
-        <span>フォーカス中</span>
+        <span>{t('focusBar.badge')}</span>
       </span>
 
       <div className="focus-breadcrumb-trail">
@@ -44,7 +46,11 @@ export const FocusBreadcrumbBar: React.FC<FocusBreadcrumbBarProps> = ({
                 <button
                   type="button"
                   className="focus-crumb-btn"
-                  title={idx === 0 ? '全体表示に戻る' : `「${crumb.text}」にフォーカスを移動`}
+                  title={
+                    idx === 0
+                      ? t('focusBar.returnAllTitle')
+                      : t('focusBar.moveFocusTitle', { text: crumb.text })
+                  }
                   onClick={() => {
                     if (idx === 0) {
                       onExitFocus();
@@ -65,22 +71,22 @@ export const FocusBreadcrumbBar: React.FC<FocusBreadcrumbBarProps> = ({
         <button
           type="button"
           className="focus-split-btn"
-          title="フォーカス中のブランチを別マップへ株分け"
+          title={t('focusBar.splitTitle')}
           onClick={onSplitFocusedBranch}
         >
           <GitFork size={13} />
-          <span>この枝を株分け</span>
+          <span>{t('focusBar.splitBtn')}</span>
         </button>
       )}
 
       <button
         type="button"
         className="focus-exit-btn"
-        title="フォーカス解除 (Esc)"
+        title={t('focusBar.exitTitle')}
         onClick={onExitFocus}
       >
         <X size={13} />
-        <span>フォーカス解除</span>
+        <span>{t('focusBar.exitBtn')}</span>
       </button>
     </nav>
   );

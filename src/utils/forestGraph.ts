@@ -1,4 +1,5 @@
 import type { MapTab } from '../hooks/useMindMap';
+import type { Locale } from '../i18n/types';
 import type { FreeMindMap, FreeMindNode } from '../types/freemind';
 import type { ActiveForestFolderData, RecentFileEntry } from '../types/workspace';
 import { parseForestMindLink } from './nodeLinks';
@@ -46,6 +47,46 @@ export const TREE_SPECIES_META: Record<TreeSpecies, TreeSpeciesMeta> = {
   },
 };
 
+export const TREE_SPECIES_META_EN: Record<TreeSpecies, TreeSpeciesMeta> = {
+  sprout: {
+    species: 'sprout',
+    label: 'Sprout',
+    description: 'Very few nodes & shallow depth (freshly started note)',
+  },
+  sapling: {
+    species: 'sapling',
+    label: 'Sapling',
+    description: 'Small to medium growing mind map',
+  },
+  shrub: {
+    species: 'shrub',
+    label: 'Shrub',
+    description: 'Wide & shallow (brainstorming or lists)',
+  },
+  pine: {
+    species: 'pine',
+    label: 'Tall Pine',
+    description: 'Focused & deep (deep-dive analysis)',
+  },
+  mature: {
+    species: 'mature',
+    label: 'Mature Tree',
+    description: 'Well-developed standard project map',
+  },
+  ancient: {
+    species: 'ancient',
+    label: 'Ancient Tree',
+    description: 'Large hub map with many links',
+  },
+};
+
+export function getTreeSpeciesMeta(
+  species: TreeSpecies,
+  locale: Locale = 'ja'
+): TreeSpeciesMeta {
+  return locale === 'en' ? TREE_SPECIES_META_EN[species] : TREE_SPECIES_META[species];
+}
+
 export type SeasonTheme = 'spring' | 'summer' | 'autumn' | 'winter';
 
 export interface SeasonThemeInfo {
@@ -92,6 +133,32 @@ export const SEASON_THEMES: Record<SeasonTheme, SeasonThemeInfo> = {
     accent: '#b91c1c',
   },
 };
+
+export const SEASON_THEMES_EN: Record<SeasonTheme, SeasonThemeInfo> = {
+  spring: {
+    ...SEASON_THEMES.spring,
+    label: 'This week (≤7d)',
+  },
+  summer: {
+    ...SEASON_THEMES.summer,
+    label: 'This month (≤30d)',
+  },
+  autumn: {
+    ...SEASON_THEMES.autumn,
+    label: 'This year (≤1y)',
+  },
+  winter: {
+    ...SEASON_THEMES.winter,
+    label: 'Older (>1y)',
+  },
+};
+
+export function getSeasonThemeInfo(
+  season: SeasonTheme,
+  locale: Locale = 'ja'
+): SeasonThemeInfo {
+  return locale === 'en' ? SEASON_THEMES_EN[season] : SEASON_THEMES[season];
+}
 
 export type ForestGraphNodeSource = 'open-tab' | 'forest-folder' | 'linked-file' | 'same-folder';
 
@@ -173,16 +240,18 @@ export function classifyTreeSpecies(
  */
 export function classifyMapSeason(
   lastModifiedMs: number | undefined,
-  nowMs: number = 0
+  nowMs: number = 0,
+  locale: Locale = 'ja'
 ): SeasonThemeInfo {
+  const themes = locale === 'en' ? SEASON_THEMES_EN : SEASON_THEMES;
   if (!lastModifiedMs || lastModifiedMs <= 0 || nowMs <= 0) {
-    return SEASON_THEMES.winter;
+    return themes.winter;
   }
   const ageDays = Math.max(0, (nowMs - lastModifiedMs) / DAY_MS);
-  if (ageDays <= 7) return SEASON_THEMES.spring;
-  if (ageDays <= 30) return SEASON_THEMES.summer;
-  if (ageDays <= 365) return SEASON_THEMES.autumn;
-  return SEASON_THEMES.winter;
+  if (ageDays <= 7) return themes.spring;
+  if (ageDays <= 30) return themes.summer;
+  if (ageDays <= 365) return themes.autumn;
+  return themes.winter;
 }
 
 /**
@@ -205,7 +274,10 @@ export function getMapLastModified(map: FreeMindMap): number | undefined {
   return latest > 0 ? latest : undefined;
 }
 
-function summarizeTree(root: FreeMindNode): {
+function summarizeTree(
+  root: FreeMindNode,
+  untitledBranchLabel: string = '(無題)'
+): {
   totalNodes: number;
   maxDepth: number;
   mainBranches: string[];
@@ -224,7 +296,7 @@ function summarizeTree(root: FreeMindNode): {
   walk(root, 0);
   const mainBranches = root.children
     .slice(0, 5)
-    .map(c => getNodePlainText(c) || '(無題)');
+    .map(c => getNodePlainText(c) || untitledBranchLabel);
 
   return { totalNodes, maxDepth, mainBranches };
 }
@@ -284,6 +356,7 @@ export function buildForestGraph(params: {
   nowMs?: number;
   scope?: 'all' | 'related';
   focusNodeId?: string | null;
+  locale?: Locale;
 }): ForestGraphData {
   const {
     tabs,
@@ -294,7 +367,10 @@ export function buildForestGraph(params: {
     nowMs = 0,
     scope = 'all',
     focusNodeId = null,
+    locale = 'ja',
   } = params;
+  const untitledMap = locale === 'en' ? 'Untitled Map' : '無題マップ';
+  const untitledBranch = locale === 'en' ? '(Untitled)' : '(無題)';
 
   const recentOpenedByPath = new Map<string, number>();
   for (const r of recentFiles) {
@@ -321,7 +397,7 @@ export function buildForestGraph(params: {
 
   for (const tab of tabs) {
     const graphId = `tab:${tab.id}`;
-    const { totalNodes, maxDepth, mainBranches } = summarizeTree(tab.map.root);
+    const { totalNodes, maxDepth, mainBranches } = summarizeTree(tab.map.root, untitledBranch);
     const species = classifyTreeSpecies(totalNodes, maxDepth, 0);
     const pathKey = tab.filePath ? normalizePathForCompare(tab.filePath) : '';
     const lastModifiedMs =
@@ -334,7 +410,7 @@ export function buildForestGraph(params: {
       tabId: tab.id,
       filePath: tab.filePath,
       map: tab.map,
-      title: getNodePlainText(tab.map.root) || tab.title || '無題マップ',
+      title: getNodePlainText(tab.map.root) || tab.title || untitledMap,
       sourceKind: 'open-tab',
       isOpenTab: true,
       isActiveTab: tab.id === activeTabId,
@@ -343,7 +419,7 @@ export function buildForestGraph(params: {
       mainBranches,
       species,
       lastModifiedMs,
-      seasonInfo: classifyMapSeason(lastModifiedMs, nowMs),
+      seasonInfo: classifyMapSeason(lastModifiedMs, nowMs, locale),
       outgoingIds: [],
       incomingIds: [],
       x: 0,
@@ -364,7 +440,7 @@ export function buildForestGraph(params: {
       if (pathToGraphId.has(pathKey)) continue;
 
       const graphId = `file:${pathKey}`;
-      const { totalNodes, maxDepth, mainBranches } = summarizeTree(fileItem.map.root);
+      const { totalNodes, maxDepth, mainBranches } = summarizeTree(fileItem.map.root, untitledBranch);
       const species = classifyTreeSpecies(totalNodes, maxDepth, 0);
       const lastModifiedMs =
         getMapLastModified(fileItem.map) ??
@@ -378,7 +454,7 @@ export function buildForestGraph(params: {
         title:
           getNodePlainText(fileItem.map.root) ||
           fileItem.fileName.replace(/\.mm$/i, '') ||
-          '無題マップ',
+          untitledMap,
         sourceKind: 'forest-folder',
         isOpenTab: false,
         isActiveTab: false,
@@ -387,7 +463,7 @@ export function buildForestGraph(params: {
         mainBranches,
         species,
         lastModifiedMs,
-        seasonInfo: classifyMapSeason(lastModifiedMs, nowMs),
+        seasonInfo: classifyMapSeason(lastModifiedMs, nowMs, locale),
         outgoingIds: [],
         incomingIds: [],
         x: 0,
@@ -405,7 +481,7 @@ export function buildForestGraph(params: {
     if (!pathKey || pathToGraphId.has(pathKey)) continue;
 
     const graphId = `file:${pathKey}`;
-    const { totalNodes, maxDepth, mainBranches } = summarizeTree(item.map.root);
+    const { totalNodes, maxDepth, mainBranches } = summarizeTree(item.map.root, untitledBranch);
     const species = classifyTreeSpecies(totalNodes, maxDepth, 0);
     const lastModifiedMs =
       getMapLastModified(item.map) ??
@@ -419,7 +495,7 @@ export function buildForestGraph(params: {
       title:
         getNodePlainText(item.map.root) ||
         item.fileName.replace(/\.mm$/i, '') ||
-        '無題マップ',
+        untitledMap,
       sourceKind: item.sourceKind,
       isOpenTab: false,
       isActiveTab: false,
@@ -428,7 +504,7 @@ export function buildForestGraph(params: {
       mainBranches,
       species,
       lastModifiedMs,
-      seasonInfo: classifyMapSeason(lastModifiedMs, nowMs),
+      seasonInfo: classifyMapSeason(lastModifiedMs, nowMs, locale),
       outgoingIds: [],
       incomingIds: [],
       x: 0,

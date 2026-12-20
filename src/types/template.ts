@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/types';
 import type { FreeMindMap } from './freemind';
 
 export type TemplateCategory =
@@ -71,6 +72,28 @@ export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
   study: '学習',
   custom: 'マイテンプレート',
 };
+
+export const TEMPLATE_CATEGORY_LABELS_BY_LOCALE: Record<
+  Locale,
+  Record<TemplateCategory, string>
+> = {
+  ja: TEMPLATE_CATEGORY_LABELS,
+  en: {
+    general: 'General',
+    project: 'Project',
+    meeting: 'Meeting',
+    thinking: 'Thinking',
+    study: 'Study',
+    custom: 'My Templates',
+  },
+};
+
+export function getTemplateCategoryLabel(
+  category: TemplateCategory,
+  locale: Locale = 'ja'
+): string {
+  return TEMPLATE_CATEGORY_LABELS_BY_LOCALE[locale][category];
+}
 
 export const TEMPLATE_EMOJI_CHOICES: readonly string[] = [
   '⭐',

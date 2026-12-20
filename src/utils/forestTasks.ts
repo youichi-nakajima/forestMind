@@ -1,6 +1,17 @@
 import type { MapTab } from '../hooks/useMindMap';
+import type { Locale } from '../i18n/types';
 import type { FreeMindAttribute, FreeMindMap, FreeMindNode } from '../types/freemind';
 import type { ActiveForestFolderData } from '../types/workspace';
+import {
+  classifyAttributeKey,
+  detectAttributeKeyLocale,
+  getLocalizedAttributeName,
+  getLocalizedPriorityValue,
+  getLocalizedStatusValue,
+  parseCanonicalPriority,
+  parseCanonicalStatus,
+  type CanonicalAttributeKind,
+} from './bilingualAttributes';
 import { getNodePlainText } from './treeUtils';
 import { normalizeWorkspacePathKey } from './workspaceStorage';
 
@@ -82,8 +93,6 @@ export interface TaskNodePatch {
   toggleComplete?: boolean;
 }
 
-const VALID_STATUS_SET = new Set<string>(TASK_STATUS_VALUES);
-const VALID_PRIORITY_SET = new Set<string>(TASK_PRIORITY_VALUES);
 const PRIORITY_RANK: Record<TaskPriorityValue, number> = {
   高: 0,
   中: 1,
@@ -160,11 +169,12 @@ export function getDueDateUrgency(
   return 'upcoming';
 }
 
-/** Formats a due date with a compact Japanese relative hint (e.g. 今日, 明日, 2日超過). */
+/** Formats a due date with a compact relative hint (JA: 今日/明日/2日超過, EN: Today/Tomorrow/2d overdue). */
 export function formatDueDateRelativeLabel(
   dueDate: string,
   isCompleted: boolean,
-  todayDate: Date = new Date()
+  todayDate: Date = new Date(),
+  locale: Locale = 'ja'
 ): string {
   const parsed = parseDueDateYmd(dueDate);
   if (!parsed) return dueDate;
@@ -172,6 +182,13 @@ export function formatDueDateRelativeLabel(
 
   const diff = getDueDateDayDiff(parsed.normalized, todayDate);
   if (diff === null) return parsed.normalized;
+  if (locale === 'en') {
+    if (diff < 0) return `${parsed.normalized} (${Math.abs(diff)}d overdue)`;
+    if (diff === 0) return `${parsed.normalized} (Today)`;
+    if (diff === 1) return `${parsed.normalized} (Tomorrow)`;
+    if (diff <= 7) return `${parsed.normalized} (in ${diff}d)`;
+    return parsed.normalized;
+  }
   if (diff < 0) return `${parsed.normalized} (${Math.abs(diff)}日超過)`;
   if (diff === 0) return `${parsed.normalized} (今日)`;
   if (diff === 1) return `${parsed.normalized} (明日)`;
@@ -179,32 +196,30 @@ export function formatDueDateRelativeLabel(
   return parsed.normalized;
 }
 
-function getAttrValue(attributes: readonly FreeMindAttribute[], name: string): string | undefined {
+function getAttrByKind(
+  attributes: readonly FreeMindAttribute[],
+  kind: CanonicalAttributeKind
+): { name: string; value: string } | undefined {
   for (const attr of attributes) {
-    if (attr.name === name) {
+    if (classifyAttributeKey(attr.name) === kind) {
       const trimmed = attr.value.trim();
-      if (trimmed.length > 0) return trimmed;
+      if (trimmed.length > 0) {
+        return { name: attr.name, value: trimmed };
+      }
     }
   }
   return undefined;
-}
-
-function resolveStatusValue(raw?: string): TaskStatusValue | undefined {
-  if (!raw) return undefined;
-  return VALID_STATUS_SET.has(raw) ? (raw as TaskStatusValue) : undefined;
-}
-
-function resolvePriorityValue(raw?: string): TaskPriorityValue | undefined {
-  if (!raw) return undefined;
-  return VALID_PRIORITY_SET.has(raw) ? (raw as TaskPriorityValue) : undefined;
 }
 
 /** Extracts attribute-tagged tasks from open tabs and the active Forest Folder (tab wins on collision). */
 export function extractForestTasks(
   tabs: MapTab[],
   activeForestFolder: ActiveForestFolderData | null,
-  todayDate: Date = new Date()
+  todayDate: Date = new Date(),
+  locale: Locale = 'ja'
 ): ForestTaskItem[] {
+  const untitledNode = locale === 'en' ? '(Untitled Node)' : '(無題ノード)';
+  const untitledMap = locale === 'en' ? 'Untitled Map' : '無題マップ';
   const items: ForestTaskItem[] = [];
   const openTabPathKeys = new Set<string>();
 
@@ -219,16 +234,16 @@ export function extractForestTasks(
     fallbackModifiedAt: number;
   }) => {
     const walk = (node: FreeMindNode, ancestors: string[]) => {
-      const statusRaw = getAttrValue(node.attributes, TASK_STATUS_ATTR);
-      const priorityRaw = getAttrValue(node.attributes, TASK_PRIORITY_ATTR);
-      const dueRaw = getAttrValue(node.attributes, TASK_DUE_DATE_ATTR);
+      const statusRaw = getAttrByKind(node.attributes, 'status')?.value;
+      const priorityRaw = getAttrByKind(node.attributes, 'priority')?.value;
+      const dueRaw = getAttrByKind(node.attributes, 'dueDate')?.value;
 
-      const status = resolveStatusValue(statusRaw);
-      const priority = resolvePriorityValue(priorityRaw);
+      const status = parseCanonicalStatus(statusRaw);
+      const priority = parseCanonicalPriority(priorityRaw);
       const parsedDue = parseDueDateYmd(dueRaw);
       const dueDate = parsedDue?.normalized ?? dueRaw;
 
-      const nodeText = getNodePlainText(node) || '(無題ノード)';
+      const nodeText = getNodePlainText(node) || untitledNode;
 
       // Only attribute-tagged tasks (ステータス / 優先度 / 期限) are extracted; icon-only nodes are skipped.
       if (statusRaw !== undefined || priorityRaw !== undefined || dueRaw !== undefined) {
@@ -275,7 +290,7 @@ export function extractForestTasks(
     if (tab.filePath) {
       openTabPathKeys.add(normalizeWorkspacePathKey(tab.filePath));
     }
-    const mapTitle = getNodePlainText(tab.map.root) || tab.title || '無題マップ';
+    const mapTitle = getNodePlainText(tab.map.root) || tab.title || untitledMap;
     collectMapTasks({
       source: 'tab',
       tabId: tab.id,
@@ -293,7 +308,7 @@ export function extractForestTasks(
         continue;
       }
       const mapTitle =
-        getNodePlainText(fileItem.map.root) || fileItem.fileName.replace(/\.mm$/i, '') || '無題マップ';
+        getNodePlainText(fileItem.map.root) || fileItem.fileName.replace(/\.mm$/i, '') || untitledMap;
       const pathKey = fileItem.filePath
         ? `file:${normalizeWorkspacePathKey(fileItem.filePath)}`
         : `folder:${fileItem.relativePath}/${fileItem.fileName}`;
@@ -448,28 +463,42 @@ export function filterAndSortForestTasks(
   return sorted;
 }
 
-function upsertOrRemoveAttribute(
+function upsertOrRemoveAttributeByKind(
   attributes: FreeMindAttribute[],
-  name: string,
-  nextValue: string | null
+  kind: CanonicalAttributeKind,
+  nextValue: string | null,
+  fallbackLocale: Locale,
+  formatValue: (raw: string, targetLocale: Locale) => string = raw => raw
 ): { attributes: FreeMindAttribute[]; changed: boolean } {
-  const trimmed = nextValue === null ? '' : nextValue.trim();
   const matchingIndices: number[] = [];
   attributes.forEach((attr, idx) => {
-    if (attr.name === name) matchingIndices.push(idx);
+    if (classifyAttributeKey(attr.name) === kind) {
+      matchingIndices.push(idx);
+    }
   });
 
-  if (!trimmed) {
+  if (nextValue === null || !nextValue.trim()) {
     if (matchingIndices.length === 0) {
       return { attributes, changed: false };
     }
     return {
-      attributes: attributes.filter(attr => attr.name !== name),
+      attributes: attributes.filter(attr => classifyAttributeKey(attr.name) !== kind),
       changed: true,
     };
   }
 
-  if (matchingIndices.length === 1 && attributes[matchingIndices[0]].value === trimmed) {
+  // Option A: preserve the existing attribute key & locale on the node if already present
+  const existingName = matchingIndices.length > 0 ? attributes[matchingIndices[0]].name : undefined;
+  const targetLocale: Locale =
+    (existingName ? detectAttributeKeyLocale(existingName) : null) ?? fallbackLocale;
+  const targetName = existingName ?? getLocalizedAttributeName(kind, targetLocale);
+  const formattedValue = formatValue(nextValue.trim(), targetLocale);
+
+  if (
+    matchingIndices.length === 1 &&
+    attributes[matchingIndices[0]].name === targetName &&
+    attributes[matchingIndices[0]].value === formattedValue
+  ) {
     return { attributes, changed: false };
   }
 
@@ -477,10 +506,10 @@ function upsertOrRemoveAttribute(
     const next: FreeMindAttribute[] = [];
     let replaced = false;
     for (const attr of attributes) {
-      if (attr.name !== name) {
+      if (classifyAttributeKey(attr.name) !== kind) {
         next.push(attr);
       } else if (!replaced) {
-        next.push({ name, value: trimmed });
+        next.push({ name: targetName, value: formattedValue });
         replaced = true;
       }
     }
@@ -488,17 +517,24 @@ function upsertOrRemoveAttribute(
   }
 
   return {
-    attributes: [...attributes, { name, value: trimmed }],
+    attributes: [...attributes, { name: targetName, value: formattedValue }],
     changed: true,
   };
 }
 
-/** Applies a status / priority / dueDate / toggleComplete patch to a node while keeping button_ok synced. */
-export function applyTaskPatchToNode(node: FreeMindNode, patch: TaskNodePatch): boolean {
+/**
+ * Applies a status / priority / dueDate / toggleComplete patch to a node while keeping button_ok synced.
+ * Follows Option A: preserves an existing attribute's key & locale on the node, or writes in `locale` when adding new.
+ */
+export function applyTaskPatchToNode(
+  node: FreeMindNode,
+  patch: TaskNodePatch,
+  locale: Locale = 'ja'
+): boolean {
   let changed = false;
   let nextAttributes = node.attributes;
 
-  const currentStatus = resolveStatusValue(getAttrValue(node.attributes, TASK_STATUS_ATTR));
+  const currentStatus = parseCanonicalStatus(getAttrByKind(node.attributes, 'status')?.value);
   const wasCompleted = currentStatus === '完了';
 
   let targetStatus: TaskStatusValue | null | undefined = patch.status;
@@ -507,7 +543,16 @@ export function applyTaskPatchToNode(node: FreeMindNode, patch: TaskNodePatch): 
   }
 
   if (targetStatus !== undefined) {
-    const res = upsertOrRemoveAttribute(nextAttributes, TASK_STATUS_ATTR, targetStatus);
+    const res = upsertOrRemoveAttributeByKind(
+      nextAttributes,
+      'status',
+      targetStatus,
+      locale,
+      (val, targetLocale) => {
+        const canonical = parseCanonicalStatus(val);
+        return canonical ? getLocalizedStatusValue(canonical, targetLocale) : val;
+      }
+    );
     if (res.changed) {
       nextAttributes = res.attributes;
       changed = true;
@@ -525,7 +570,16 @@ export function applyTaskPatchToNode(node: FreeMindNode, patch: TaskNodePatch): 
   }
 
   if (patch.priority !== undefined) {
-    const res = upsertOrRemoveAttribute(nextAttributes, TASK_PRIORITY_ATTR, patch.priority);
+    const res = upsertOrRemoveAttributeByKind(
+      nextAttributes,
+      'priority',
+      patch.priority,
+      locale,
+      (val, targetLocale) => {
+        const canonical = parseCanonicalPriority(val);
+        return canonical ? getLocalizedPriorityValue(canonical, targetLocale) : val;
+      }
+    );
     if (res.changed) {
       nextAttributes = res.attributes;
       changed = true;
@@ -536,7 +590,7 @@ export function applyTaskPatchToNode(node: FreeMindNode, patch: TaskNodePatch): 
     const normalizedDue = patch.dueDate
       ? (parseDueDateYmd(patch.dueDate)?.normalized ?? patch.dueDate.trim())
       : null;
-    const res = upsertOrRemoveAttribute(nextAttributes, TASK_DUE_DATE_ATTR, normalizedDue);
+    const res = upsertOrRemoveAttributeByKind(nextAttributes, 'dueDate', normalizedDue, locale);
     if (res.changed) {
       nextAttributes = res.attributes;
       changed = true;

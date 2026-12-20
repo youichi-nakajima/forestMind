@@ -1,4 +1,5 @@
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
+import { useI18n } from '../i18n/context';
 import {
   FreeMindSearchQuery,
   FreeMindSearchResult,
@@ -14,6 +15,7 @@ import {
   SEARCH_ICON_MAP,
   SEARCH_ICON_OPTIONS,
 } from '../services/freeMindSearchEngine';
+import { getNodeIconLabel } from '../utils/quickStyle';
 import { normalizeWorkspacePathKey } from '../utils/workspaceStorage';
 import {
   Search,
@@ -64,6 +66,7 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
   onFolderScanned,
   onRegisterForestFolder,
 }) => {
+  const { locale, t } = useI18n();
   // Scanned files state
   const [scannedFiles, setScannedFiles] = useState<ScannedFileItem[]>([]);
   const [scannedDirName, setScannedDirName] = useState<string>('');
@@ -113,11 +116,11 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
       const scanMmFolderByPath = window.electronAPI?.scanMmFolderByPath;
       if (!scanMmFolderByPath) return;
       setIsScanning(true);
-      setScanProgress({ count: 0, current: 'フォルダをスキャン中...' });
+      setScanProgress({ count: 0, current: t('searcher.scanningProgress') });
       try {
         const res = await scanMmFolderByPath(folderPath);
         if (!res.ok) {
-          alert('フォルダのスキャンに失敗しました: ' + res.error);
+          alert(t('searcher.scanFailed', { error: res.error || '' }));
           return;
         }
         setScannedDirName(res.result.dirName);
@@ -131,12 +134,12 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
       } catch (err: unknown) {
         console.error('Electron Known Folder Scan Error:', err);
         const message = err instanceof Error ? err.message : String(err);
-        alert('フォルダのスキャンに失敗しました: ' + message);
+        alert(t('searcher.scanFailed', { error: message }));
       } finally {
         setIsScanning(false);
       }
     },
-    [onFolderScanned]
+    [onFolderScanned, t]
   );
 
   useEffect(() => {
@@ -152,7 +155,7 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
     const scanMmFolder = window.electronAPI?.scanMmFolder;
     if (scanMmFolder) {
       setIsScanning(true);
-      setScanProgress({ count: 0, current: 'フォルダを選択中...' });
+      setScanProgress({ count: 0, current: t('searcher.selectingProgress') });
       try {
         const scanned = await scanMmFolder();
         if (!scanned) {
@@ -169,7 +172,7 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
       } catch (err: unknown) {
         console.error('Electron Folder Scan Error:', err);
         const message = err instanceof Error ? err.message : String(err);
-        alert('フォルダのスキャンに失敗しました: ' + message);
+        alert(t('searcher.scanFailed', { error: message }));
       } finally {
         setIsScanning(false);
       }
@@ -182,7 +185,7 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
         setScannedDirName(dirHandle.name);
         setScannedRootDir('');
         setIsScanning(true);
-        setScanProgress({ count: 0, current: '探索開始...' });
+        setScanProgress({ count: 0, current: t('searcher.startingProgress') });
 
         const items = await scanDirectoryHandle(dirHandle, (count, current) => {
           setScanProgress({ count, current });
@@ -195,7 +198,7 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
         if (name !== 'AbortError') {
           console.error('Directory Picker Error:', err);
           const message = err instanceof Error ? err.message : String(err);
-          alert('フォルダの選択に失敗しました: ' + message);
+          alert(t('searcher.pickFailed', { error: message }));
         }
       } finally {
         setIsScanning(false);
@@ -211,12 +214,12 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
     if (!fileList || fileList.length === 0) return;
 
     const firstRel = fileList[0]?.webkitRelativePath || '';
-    const dirLabel = firstRel.split('/')[0] || '選択フォルダ';
+    const dirLabel = firstRel.split('/')[0] || t('searcher.selectedFolderFallback');
 
     setIsScanning(true);
     setScannedDirName(dirLabel);
     setScannedRootDir('');
-    setScanProgress({ count: 0, current: '探索中...' });
+    setScanProgress({ count: 0, current: t('searcher.searchingProgress') });
 
     try {
       const items = await scanFileList(fileList, (count, current) => {
@@ -228,7 +231,7 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
     } catch (err: unknown) {
       console.error('Fallback Directory Input Error:', err);
       const message = err instanceof Error ? err.message : String(err);
-      alert('フォルダのスキャンに失敗しました: ' + message);
+      alert(t('searcher.scanFailed', { error: message }));
     } finally {
       setIsScanning(false);
       e.target.value = '';
@@ -269,16 +272,16 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
         return sortOrder === 'asc' ? timeA - timeB : timeB - timeA;
       }
 
-      const cmp = a[sortField].localeCompare(b[sortField], 'ja');
+      const cmp = a[sortField].localeCompare(b[sortField], locale === 'en' ? 'en' : 'ja');
       return sortOrder === 'asc' ? cmp : -cmp;
     });
     return list;
-  }, [results, sortField, sortOrder]);
+  }, [results, sortField, sortOrder, locale]);
 
   // Export CSV
   const handleExportCsv = () => {
     if (results.length === 0) return;
-    const csvContent = generateCsvExport(results);
+    const csvContent = generateCsvExport(results, locale);
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -315,18 +318,16 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
           <div className="modal-title-group">
             <FolderSearch size={22} className="searcher-brand-icon" />
             <div>
-              <h3>ローカルフォルダ横断検索</h3>
-              <p className="searcher-sub-desc">
-                PC上の指定フォルダ配下のすべての .mm ファイルを再帰的にスキャン・高速検索します
-              </p>
+              <h3>{t('searcher.title')}</h3>
+              <p className="searcher-sub-desc">{t('searcher.subtitle')}</p>
             </div>
           </div>
           <button
             type="button"
             className="panel-close-btn"
             onClick={onClose}
-            aria-label="閉じる"
-            title="閉じる"
+            aria-label={t('common.close')}
+            title={t('common.close')}
           >
             <X size={18} />
           </button>
@@ -351,12 +352,15 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
               onClick={handlePickDirectory}
             >
               {isScanning ? <Loader2 size={16} className="spin" /> : <Folder size={16} />}
-              <span>{hasScanned ? 'フォルダを再選択' : 'フォルダを選択してスキャン'}</span>
+              <span>{hasScanned ? t('searcher.rescanBtn') : t('searcher.scanBtn')}</span>
             </button>
 
             {isScanning && (
               <span className="scan-status-text">
-                スキャン中: {scanProgress.count} 件の .mm ファイルを解析 ({scanProgress.current})
+                {t('searcher.statusScanning', {
+                  count: scanProgress.count,
+                  current: scanProgress.current,
+                })}
               </span>
             )}
 
@@ -365,18 +369,21 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
                 <div className="scanned-info-pill">
                   <CheckCircle2 size={14} className="success-icon" />
                   <span>
-                    <strong>{scannedDirName}</strong> 配下の <strong>{scannedFiles.length}</strong> ファイルをスキャン済み
+                    {t('searcher.scannedSummary', {
+                      dirName: scannedDirName,
+                      count: scannedFiles.length,
+                    })}
                   </span>
                 </div>
                 {scannedRootDir && onRegisterForestFolder && !isScannedFolderRegistered && (
                   <button
                     type="button"
                     className="toolbar-btn searcher-register-folder-btn"
-                    title="このフォルダを森フォルダに登録"
+                    title={t('searcher.registerFolderTitle')}
                     onClick={() => onRegisterForestFolder(scannedRootDir, scannedDirName)}
                   >
                     <Star size={14} />
-                    <span>森フォルダに登録</span>
+                    <span>{t('searcher.registerFolderBtn')}</span>
                   </button>
                 )}
               </>
@@ -409,9 +416,11 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
                 >
                   <History size={12} />
                   <span>
-                    前回のフォルダ:{' '}
-                    {lastScannedFolder.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ||
-                      lastScannedFolder}
+                    {t('searcher.lastFolder', {
+                      name:
+                        lastScannedFolder.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ||
+                        lastScannedFolder,
+                    })}
                   </span>
                 </button>
               )}
@@ -426,7 +435,7 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
                 <input
                   type="text"
                   className="filter-text-input"
-                  placeholder="検索キーワードを入力（ノード名・ノート・リンク対象、大文字小文字無視、日本語実体参照自動デコード）..."
+                  placeholder={t('searcher.keywordPlaceholder')}
                   value={query.keyword}
                   onChange={e => setQuery({ ...query, keyword: e.target.value })}
                 />
@@ -437,14 +446,14 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
                 disabled={scannedFiles.length === 0 || isScanning}
               >
                 <Search size={14} />
-                <span>検索実行</span>
+                <span>{t('searcher.submitBtn')}</span>
               </button>
               <button
                 type="button"
                 className="toolbar-btn secondary"
                 onClick={handleClearFilters}
               >
-                クリア
+                {t('common.clear')}
               </button>
             </div>
 
@@ -452,7 +461,7 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
             <div className="filter-row advanced-row">
               <div className="date-filter-group">
                 <Calendar size={13} className="filter-icon-sm" />
-                <span className="filter-label">更新日:</span>
+                <span className="filter-label">{t('searcher.modifiedLabel')}</span>
                 <input
                   type="date"
                   className="filter-date-input"
@@ -470,16 +479,16 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
 
               <div className="icon-filter-group">
                 <Smile size={13} className="filter-icon-sm" />
-                <span className="filter-label">アイコン:</span>
+                <span className="filter-label">{t('searcher.iconLabel')}</span>
                 <select
                   className="filter-select-input"
                   value={query.iconBuiltin}
                   onChange={e => setQuery({ ...query, iconBuiltin: e.target.value })}
                 >
-                  <option value="">すべてのアイコン</option>
+                  <option value="">{t('searcher.allIcons')}</option>
                   {SEARCH_ICON_OPTIONS.map(ic => (
                     <option key={ic.builtin} value={ic.builtin}>
-                      {ic.emoji} {ic.label}
+                      {ic.emoji} {getNodeIconLabel(ic.builtin, locale)}
                     </option>
                   ))}
                 </select>
@@ -490,10 +499,10 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
                   type="button"
                   className="toolbar-btn csv-export-btn"
                   onClick={handleExportCsv}
-                  title="検索結果をExcel対応のCSV(UTF-8 BOM付き)でダウンロード"
+                  title={t('searcher.csvExportTitle')}
                 >
                   <Download size={14} />
-                  <span>CSVエクスポート</span>
+                  <span>{t('searcher.csvExport')}</span>
                 </button>
               )}
             </div>
@@ -503,33 +512,37 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
           <div className="searcher-results-container">
             <div className="results-header-bar">
               <h4>
-                検索結果: <strong>{results.length}</strong> 件
-                {query.keyword && <span className="query-tag">キーワード: "{query.keyword}"</span>}
+                {t('searcher.resultsCountPrefix')}
+                <strong>{results.length}</strong>
+                {t('searcher.resultsCountSuffix')}
+                {query.keyword && (
+                  <span className="query-tag">
+                    {t('searcher.queryTag', { keyword: query.keyword })}
+                  </span>
+                )}
               </h4>
-              <span className="hint-text">行をダブルクリックで該当のマップを開いてジャンプ</span>
+              <span className="hint-text">{t('searcher.dblClickHint')}</span>
             </div>
 
             {!hasScanned ? (
               <div className="empty-searcher-state">
                 <FolderSearch size={44} className="empty-icon" />
-                <h4>PC上のマインドマップ保管フォルダを選択してください</h4>
-                <p>
-                  フォルダ内のサブフォルダを再帰的に全走査し、すべての .mm ファイルから高速にキーワード・日付・アイコン検索できます。
-                </p>
+                <h4>{t('searcher.emptyTitle')}</h4>
+                <p>{t('searcher.emptyDesc')}</p>
                 <button
                   type="button"
                   className="toolbar-btn primary-action-btn"
                   disabled={isScanning}
                   onClick={handlePickDirectory}
                 >
-                  フォルダを選択
+                  {t('searcher.pickFolderBtn')}
                 </button>
               </div>
             ) : scannedFiles.length === 0 ? (
               <div className="empty-searcher-state">
                 <FolderSearch size={44} className="empty-icon" />
                 <p className="no-hit-text">
-                  選択したフォルダ「{scannedDirName}」配下に .mm ファイルは見つかりませんでした。
+                  {t('searcher.noMmFiles', { dirName: scannedDirName })}
                 </p>
                 <button
                   type="button"
@@ -537,12 +550,12 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
                   disabled={isScanning}
                   onClick={handlePickDirectory}
                 >
-                  別のフォルダを選択
+                  {t('searcher.pickAnotherBtn')}
                 </button>
               </div>
             ) : results.length === 0 ? (
               <div className="empty-searcher-state">
-                <p className="no-hit-text">指定した条件に一致するノードは見つかりませんでした。</p>
+                <p className="no-hit-text">{t('searcher.noHits')}</p>
               </div>
             ) : (
               <div className="searcher-table-scroll">
@@ -551,36 +564,36 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
                     <tr>
                       <th style={{ width: '160px' }} onClick={() => handleToggleSort('fileName')}>
                         <div className="th-content">
-                          <span>ファイル名</span>
+                          <span>{t('searcher.colFileName')}</span>
                           <ArrowUpDown size={11} />
                         </div>
                       </th>
                       <th style={{ width: '130px' }} onClick={() => handleToggleSort('relativePath')}>
                         <div className="th-content">
-                          <span>フォルダ</span>
+                          <span>{t('searcher.colFolder')}</span>
                           <ArrowUpDown size={11} />
                         </div>
                       </th>
                       <th onClick={() => handleToggleSort('breadcrumbPath')}>
                         <div className="th-content">
-                          <span>階層パス (パンくず)</span>
+                          <span>{t('searcher.colBreadcrumb')}</span>
                           <ArrowUpDown size={11} />
                         </div>
                       </th>
                       <th style={{ width: '180px' }} onClick={() => handleToggleSort('nodeText')}>
                         <div className="th-content">
-                          <span>ノードテキスト</span>
+                          <span>{t('searcher.colNodeText')}</span>
                           <ArrowUpDown size={11} />
                         </div>
                       </th>
-                      <th style={{ width: '80px' }}>アイコン</th>
+                      <th style={{ width: '80px' }}>{t('searcher.colIcons')}</th>
                       <th style={{ width: '140px' }} onClick={() => handleToggleSort('modifiedTime')}>
                         <div className="th-content">
-                          <span>更新日時</span>
+                          <span>{t('searcher.colModified')}</span>
                           <ArrowUpDown size={11} />
                         </div>
                       </th>
-                      <th style={{ width: '60px' }}>操作</th>
+                      <th style={{ width: '60px' }}>{t('searcher.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -615,7 +628,11 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
                           {r.icons.map((ic, i) => (
                             <span
                               key={i}
-                              title={SEARCH_ICON_MAP[ic]?.label ? `${SEARCH_ICON_MAP[ic].label} (${ic})` : ic}
+                              title={
+                                SEARCH_ICON_MAP[ic]
+                                  ? `${getNodeIconLabel(ic, locale)} (${ic})`
+                                  : ic
+                              }
                               className="table-icon-badge"
                             >
                               {SEARCH_ICON_MAP[ic]?.emoji || '📌'}
@@ -627,7 +644,7 @@ export const FreeMindSearcherModal: React.FC<FreeMindSearcherModalProps> = ({
                           <button
                             type="button"
                             className="row-open-btn"
-                            title="このマップを開いてノードにジャンプ"
+                            title={t('searcher.openNodeTitle')}
                             onClick={() => {
                               onOpenMapNode(
                                 r.map,

@@ -12,13 +12,17 @@ import {
   History,
   MessageSquarePlus,
   BookOpen,
+  Globe,
   Info,
 } from 'lucide-react';
+import { useI18n } from '../i18n/context';
+import type { LanguageSetting } from '../i18n/types';
 import type { ElectronAppInfo } from '../types/electron';
 import {
   APP_INFO,
   buildCopyableEnvText,
   formatEnvironmentSummary,
+  getUserGuideUrl,
 } from '../utils/aboutInfo';
 
 interface AboutModalProps {
@@ -28,6 +32,7 @@ interface AboutModalProps {
 }
 
 export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenHelp }) => {
+  const { languageSetting, locale, setLanguageSetting, t } = useI18n();
   const [runtimeInfo, setRuntimeInfo] = useState<ElectronAppInfo | null>(null);
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
@@ -79,13 +84,14 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenH
   if (!isOpen) return null;
 
   const displayVersion = runtimeInfo?.version || APP_INFO.version;
-  const envSummary = formatEnvironmentSummary(runtimeInfo);
+  const envSummary = formatEnvironmentSummary(runtimeInfo, locale);
 
   const handleCopyEnv = async () => {
     const text = buildCopyableEnvText(
       displayVersion,
       runtimeInfo,
-      typeof navigator !== 'undefined' ? navigator.userAgent : undefined
+      typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+      locale
     );
 
     let ok = false;
@@ -138,13 +144,13 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenH
         <div className="modal-header">
           <div className="modal-title-group">
             <Info size={18} className="modal-icon" />
-            <h3 id="about-modal-title">forestMind について</h3>
+            <h3 id="about-modal-title">{t('about.title')}</h3>
           </div>
           <button
             type="button"
             className="panel-close-btn"
-            aria-label="閉じる"
-            title="閉じる"
+            aria-label={t('common.close')}
+            title={t('common.close')}
             onClick={onClose}
           >
             <X size={16} />
@@ -158,28 +164,65 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenH
               <div className="about-title-row">
                 <h4>{APP_INFO.name}</h4>
                 <span className="about-version-pill">v{displayVersion}</span>
-                <span className="brand-badge">{APP_INFO.compatBadge}</span>
+                <span className="brand-badge">{t('about.compatBadge')}</span>
               </div>
-              <p className="about-description">{APP_INFO.description}</p>
+              <p className="about-description">{t('about.description')}</p>
             </div>
           </div>
 
           <div className="about-info-card">
             <div className="about-info-row">
               <div className="about-info-label">
+                <Globe size={14} />
+                <span>{t('about.language')}</span>
+              </div>
+              <div
+                className="about-language-toggle"
+                role="group"
+                aria-label={t('about.language')}
+                title={
+                  languageSetting === 'auto'
+                    ? t('about.languageAutoHint', {
+                        locale: locale === 'ja' ? '日本語' : 'English',
+                      })
+                    : undefined
+                }
+              >
+                {(
+                  [
+                    { value: 'auto', label: t('about.languageAuto') },
+                    { value: 'en', label: t('about.languageEn') },
+                    { value: 'ja', label: t('about.languageJa') },
+                  ] as ReadonlyArray<{ value: LanguageSetting; label: string }>
+                ).map(option => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`about-language-btn ${languageSetting === option.value ? 'active' : ''}`}
+                    aria-pressed={languageSetting === option.value}
+                    onClick={() => setLanguageSetting(option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="about-info-row">
+              <div className="about-info-label">
                 <Monitor size={14} />
-                <span>実行環境</span>
+                <span>{t('about.runtime')}</span>
               </div>
               <div className="about-info-value-group">
                 <span className="about-env-value">{envSummary}</span>
                 <button
                   type="button"
                   className={`about-copy-btn ${copied ? 'copied' : ''}`}
-                  title="環境情報をクリップボードにコピー"
+                  title={t('about.copyEnvTitle')}
                   onClick={handleCopyEnv}
                 >
                   {copied ? <Check size={13} /> : <Copy size={13} />}
-                  <span>{copied ? 'コピー済' : 'コピー'}</span>
+                  <span>{copied ? t('common.copied') : t('common.copy')}</span>
                 </button>
               </div>
             </div>
@@ -187,7 +230,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenH
             <div className="about-info-row">
               <div className="about-info-label">
                 <Scale size={14} />
-                <span>ライセンス</span>
+                <span>{t('about.license')}</span>
               </div>
               <div className="about-info-value">
                 {APP_INFO.license} · {APP_INFO.copyright}
@@ -198,9 +241,9 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenH
           <div className="about-support-card">
             <div className="about-support-header">
               <Coffee size={16} />
-              <span>開発を応援する</span>
+              <span>{t('about.supportTitle')}</span>
             </div>
-            <p className="about-support-text">{APP_INFO.supportMessage}</p>
+            <p className="about-support-text">{t('about.supportMessage')}</p>
             <a
               href={APP_INFO.links.buyMeACoffee}
               target="_blank"
@@ -208,7 +251,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenH
               className="about-coffee-btn"
             >
               <Coffee size={15} />
-              <span>Buy Me a Coffee で応援する</span>
+              <span>{t('about.supportButton')}</span>
               <ExternalLink size={13} />
             </a>
           </div>
@@ -221,7 +264,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenH
               className="about-link-chip"
             >
               <Code2 size={14} />
-              <span>GitHub</span>
+              <span>{t('about.github')}</span>
               <ExternalLink size={12} />
             </a>
             <a
@@ -231,7 +274,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenH
               className="about-link-chip"
             >
               <History size={14} />
-              <span>更新履歴</span>
+              <span>{t('about.releases')}</span>
               <ExternalLink size={12} />
             </a>
             <a
@@ -241,17 +284,17 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenH
               className="about-link-chip"
             >
               <MessageSquarePlus size={14} />
-              <span>バグ報告・要望</span>
+              <span>{t('about.issues')}</span>
               <ExternalLink size={12} />
             </a>
             <a
-              href={APP_INFO.links.userGuide}
+              href={getUserGuideUrl(locale)}
               target="_blank"
               rel="noopener noreferrer"
               className="about-link-chip"
             >
               <BookOpen size={14} />
-              <span>ユーザーガイド</span>
+              <span>{t('about.userGuide')}</span>
               <ExternalLink size={12} />
             </a>
             {onOpenHelp && (
@@ -264,7 +307,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenH
                 }}
               >
                 <Keyboard size={14} />
-                <span>操作ガイド</span>
+                <span>{t('about.helpGuide')}</span>
               </button>
             )}
           </div>

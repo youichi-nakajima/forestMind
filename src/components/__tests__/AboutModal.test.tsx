@@ -1,6 +1,8 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '../../i18n/I18nProvider';
+import { LANGUAGE_STORAGE_KEY } from '../../i18n';
 import type { ElectronAPI } from '../../types/electron';
 import { AboutModal } from '../AboutModal';
 
@@ -63,7 +65,7 @@ describe('AboutModal', () => {
     await renderModal({ isOpen: true });
 
     expect(container.textContent).toContain('forestMind');
-    expect(container.textContent).toContain('v2.2.0');
+    expect(container.textContent).toContain('v2.3.0');
     expect(container.textContent).toContain('MIT License');
     expect(container.textContent).toContain('Web ブラウザ');
 
@@ -159,5 +161,82 @@ describe('AboutModal', () => {
       ].join('\n')
     );
     expect(copyBtn?.textContent).toContain('コピー済');
+  });
+
+  it('switches language between Auto, English, and 日本語 and persists selection', async () => {
+    const setLanguageSetting = vi.fn().mockResolvedValue({
+      setting: 'en',
+      systemLocale: 'ja-JP',
+    });
+    window.electronAPI = {
+      isElectron: true,
+      getAppInfo: vi.fn().mockResolvedValue({
+        version: '2.3.0',
+        electron: '45.8.1',
+        chrome: '134.0.0.0',
+        node: '22.14.0',
+        platform: 'win32',
+        arch: 'x64',
+      }),
+      setLanguageSetting,
+    } as unknown as ElectronAPI;
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(
+        <I18nProvider initialSetting="auto" initialSystemLocale="ja-JP">
+          <AboutModal isOpen={true} onClose={vi.fn()} onOpenHelp={vi.fn()} />
+        </I18nProvider>
+      );
+      await Promise.resolve();
+    });
+
+    // Auto with ja-JP resolves to Japanese
+    expect(container.querySelector('#about-modal-title')?.textContent).toBe('forestMind について');
+    expect(document.documentElement.lang).toBe('ja');
+
+    const langButtons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button.about-language-btn')
+    );
+    expect(langButtons.map(b => b.textContent)).toEqual(['Auto', 'English', '日本語']);
+
+    // Switch to English
+    await act(async () => {
+      langButtons[1].click();
+      await Promise.resolve();
+    });
+    expect(container.querySelector('#about-modal-title')?.textContent).toBe('About forestMind');
+    expect(document.documentElement.lang).toBe('en');
+    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
+    expect(setLanguageSetting).toHaveBeenCalledWith('en');
+    const enGuideLink = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>('a.about-link-chip')
+    ).find(a => a.textContent?.includes('User Guide'));
+    expect(enGuideLink?.getAttribute('href')).toBe(
+      'https://github.com/youichi-nakajima/forestMind/blob/main/USER_GUIDE.en.md'
+    );
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button.about-copy-btn')?.click();
+      await Promise.resolve();
+    });
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Environment: Desktop'));
+
+    // Switch back to Japanese
+    await act(async () => {
+      langButtons[2].click();
+      await Promise.resolve();
+    });
+    expect(container.querySelector('#about-modal-title')?.textContent).toBe('forestMind について');
+    expect(document.documentElement.lang).toBe('ja');
+    expect(setLanguageSetting).toHaveBeenCalledWith('ja');
+
+    window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
   });
 });

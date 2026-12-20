@@ -1,8 +1,9 @@
+import type { Locale } from '../i18n/types';
 import type { ElectronAppInfo } from '../types/electron';
 
 export const APP_INFO = {
   name: 'forestMind',
-  version: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.2.0',
+  version: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.3.0',
   compatBadge: 'FreeMind 1.0.1 互換',
   description:
     '複数のマップを「森（Forest）」として管理・検索・リンクし、思考の成長過程をアニメーションと音で再生できるマインドマップエディタです。',
@@ -15,9 +16,15 @@ export const APP_INFO = {
     releases: 'https://github.com/youichi-nakajima/forestMind/releases',
     issues: 'https://github.com/youichi-nakajima/forestMind/issues',
     userGuide: 'https://github.com/youichi-nakajima/forestMind/blob/main/USER_GUIDE.md',
+    userGuideEn: 'https://github.com/youichi-nakajima/forestMind/blob/main/USER_GUIDE.en.md',
     buyMeACoffee: 'https://buymeacoffee.com/youichinakq',
   },
 } as const;
+
+/** Returns the localized GitHub User Guide URL for the active locale. */
+export function getUserGuideUrl(locale: Locale = 'ja'): string {
+  return locale === 'en' ? APP_INFO.links.userGuideEn : APP_INFO.links.userGuide;
+}
 
 const PLATFORM_LABELS: Record<string, string> = {
   win32: 'Windows',
@@ -33,9 +40,12 @@ export function formatPlatformLabel(platform?: string, arch?: string): string {
 }
 
 /** Formats a single-line summary of the active runtime environment. */
-export function formatEnvironmentSummary(runtime?: ElectronAppInfo | null): string {
+export function formatEnvironmentSummary(
+  runtime?: ElectronAppInfo | null,
+  locale: Locale = 'ja'
+): string {
   if (!runtime) {
-    return 'Web ブラウザ';
+    return locale === 'en' ? 'Web Browser' : 'Web ブラウザ';
   }
   const parts = [
     runtime.electron ? `Electron ${runtime.electron}` : '',
@@ -48,9 +58,11 @@ export function formatEnvironmentSummary(runtime?: ElectronAppInfo | null): stri
 export function buildCopyableEnvText(
   appVersion: string,
   runtime?: ElectronAppInfo | null,
-  userAgent?: string
+  userAgent?: string,
+  locale: Locale = 'ja'
 ): string {
   const lines = [`${APP_INFO.name} v${appVersion}`];
+  const envLabel = locale === 'en' ? 'Environment' : '実行環境';
 
   if (runtime) {
     const runtimeParts = [
@@ -61,8 +73,8 @@ export function buildCopyableEnvText(
 
     lines.push(
       runtimeParts.length > 0
-        ? `実行環境: Desktop (${runtimeParts.join(' / ')})`
-        : '実行環境: Desktop (Electron)'
+        ? `${envLabel}: Desktop (${runtimeParts.join(' / ')})`
+        : `${envLabel}: Desktop (Electron)`
     );
 
     const platformLabel = formatPlatformLabel(runtime.platform, runtime.arch);
@@ -70,7 +82,7 @@ export function buildCopyableEnvText(
       lines.push(`OS: ${platformLabel}`);
     }
   } else {
-    lines.push('実行環境: Web ブラウザ');
+    lines.push(`${envLabel}: ${locale === 'en' ? 'Web Browser' : 'Web ブラウザ'}`);
     if (userAgent) {
       lines.push(`User-Agent: ${userAgent}`);
     }

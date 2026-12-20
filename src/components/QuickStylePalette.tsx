@@ -1,15 +1,21 @@
 import React from 'react';
 import { Calendar, Eraser, Palette, Smile, Tag, X } from 'lucide-react';
+import { useI18n } from '../i18n/context';
 import type { FreeMindNode } from '../types/freemind';
+import {
+  areEquivalentAttributes,
+  classifyAttributeKey,
+} from '../utils/bilingualAttributes';
 import {
   addDaysToLocalDate,
   formatLocalDateYmd,
   parseDueDateYmd,
-  TASK_DUE_DATE_ATTR,
 } from '../utils/forestTasks';
 import {
   findMatchingColorPreset,
-  QUICK_ATTRIBUTE_GROUPS,
+  getNodeIconLabel,
+  getQuickAttributeGroups,
+  getQuickColorLabel,
   QUICK_COLOR_PRESETS,
   QUICK_ICON_PRESETS,
   type QuickColorPreset,
@@ -40,21 +46,23 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
   onSetDueDate,
   onClose,
 }) => {
+  const { locale, t } = useI18n();
   if (!isOpen) return null;
 
+  const attributeGroups = getQuickAttributeGroups(locale);
   const hasSelection = selectedNodes.length > 0;
   const targetLabel =
     selectedNodes.length === 0
-      ? 'ノードを選択してください'
+      ? t('quickPalette.selectPrompt')
       : selectedNodes.length === 1
-        ? selectedNodes[0].text || '(無題ノード)'
-        : `${selectedNodes.length}ノード選択中`;
+        ? selectedNodes[0].text || t('common.untitledNode')
+        : t('quickPalette.multiSelected', { count: selectedNodes.length });
 
   return (
     <div
       className="quick-style-palette"
       role="region"
-      aria-label="クイック装飾パレット"
+      aria-label={t('quickPalette.ariaLabel')}
       onMouseDown={e => e.stopPropagation()}
       onWheel={e => e.stopPropagation()}
       onClick={e => e.stopPropagation()}
@@ -67,13 +75,13 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
           </span>
         </div>
         <span className="quick-palette-hint">
-          1-6 色 · Alt+1-9 アイコン · Ctrl+クリック 複数選択
+          {t('quickPalette.hint')}
         </span>
         <button
           type="button"
           className="quick-palette-close"
-          aria-label="閉じる"
-          title="パレットを閉じる (Esc)"
+          aria-label={t('common.close')}
+          title={t('quickPalette.closeTitle')}
           onClick={onClose}
         >
           <X size={14} />
@@ -84,10 +92,11 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
       <div className="quick-palette-row">
         <span className="quick-palette-row-label">
           <Palette size={12} />
-          <span>配色</span>
+          <span>{t('quickPalette.colors')}</span>
         </span>
         <div className="quick-palette-items">
           {QUICK_COLOR_PRESETS.map(preset => {
+            const label = getQuickColorLabel(preset.id, locale);
             const isActive =
               hasSelection &&
               selectedNodes.every(n => findMatchingColorPreset(n)?.id === preset.id);
@@ -102,11 +111,11 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
                   color: isDarkMode ? preset.darkColor : preset.color,
                   borderColor: isDarkMode ? preset.darkBorder : preset.color,
                 }}
-                title={`${preset.label} (キー: ${preset.key})`}
+                title={t('quickPalette.colorTitle', { label, key: preset.key })}
                 onClick={() => onSelectColor(preset)}
               >
                 <kbd className="quick-key-badge">{preset.key}</kbd>
-                <span>{preset.label}</span>
+                <span>{label}</span>
               </button>
             );
           })}
@@ -114,12 +123,12 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
             type="button"
             disabled={!hasSelection}
             className="quick-clear-btn"
-            aria-label="色をクリア"
-            title="色をクリア (キー: 0)"
+            aria-label={t('quickPalette.clearColorAria')}
+            title={t('quickPalette.clearColorTitle')}
             onClick={onClearColor}
           >
             <Eraser size={12} />
-            <span>0 クリア</span>
+            <span>{t('quickPalette.clearColorBtn')}</span>
           </button>
         </div>
       </div>
@@ -128,10 +137,11 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
       <div className="quick-palette-row">
         <span className="quick-palette-row-label">
           <Smile size={12} />
-          <span>アイコン</span>
+          <span>{t('quickPalette.icons')}</span>
         </span>
         <div className="quick-palette-items">
           {QUICK_ICON_PRESETS.map(ic => {
+            const label = getNodeIconLabel(ic.builtin, locale);
             const hasAll =
               hasSelection &&
               selectedNodes.every(n => n.icons.some(item => item.builtin === ic.builtin));
@@ -145,8 +155,8 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
                 type="button"
                 disabled={!hasSelection}
                 className={`quick-icon-btn ${hasAll ? 'active' : hasSome ? 'partial' : ''}`}
-                aria-label={`${ic.label} (${ic.builtin})`}
-                title={`${ic.label} (Alt+${ic.key})`}
+                aria-label={`${label} (${ic.builtin})`}
+                title={`${label} (Alt+${ic.key})`}
                 onClick={() => onToggleIcon(ic.builtin)}
               >
                 <span className="quick-icon-emoji">{ic.emoji}</span>
@@ -158,8 +168,8 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
             type="button"
             disabled={!hasSelection}
             className="quick-clear-btn"
-            aria-label="アイコンをクリア"
-            title="アイコンをすべてクリア (Alt+0)"
+            aria-label={t('quickPalette.clearIconsAria')}
+            title={t('quickPalette.clearIconsTitle')}
             onClick={onClearIcons}
           >
             <Eraser size={12} />
@@ -172,23 +182,24 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
       <div className="quick-palette-row">
         <span className="quick-palette-row-label">
           <Tag size={12} />
-          <span>属性</span>
+          <span>{t('quickPalette.attributes')}</span>
         </span>
         <div className="quick-palette-items quick-attr-groups">
-          {QUICK_ATTRIBUTE_GROUPS.map(group => (
+          {attributeGroups.map(group => (
             <div key={group.name} className="quick-attr-group">
               <span className="quick-attr-group-name">{group.name}:</span>
               {group.options.map(option => {
+                const targetAttr = { name: group.name, value: option.value };
                 const hasAll =
                   hasSelection &&
                   selectedNodes.every(n =>
-                    n.attributes.some(a => a.name === group.name && a.value === option.value)
+                    n.attributes.some(a => areEquivalentAttributes(a, targetAttr))
                   );
                 const hasSome =
                   !hasAll &&
                   hasSelection &&
                   selectedNodes.some(n =>
-                    n.attributes.some(a => a.name === group.name && a.value === option.value)
+                    n.attributes.some(a => areEquivalentAttributes(a, targetAttr))
                   );
                 return (
                   <button
@@ -218,7 +229,7 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
         const nextWeekYmd = addDaysToLocalDate(now, 7);
 
         const selectedDueDates = selectedNodes.map(n => {
-          const raw = n.attributes.find(a => a.name === TASK_DUE_DATE_ATTR)?.value ?? '';
+          const raw = n.attributes.find(a => classifyAttributeKey(a.name) === 'dueDate')?.value ?? '';
           return parseDueDateYmd(raw)?.normalized ?? '';
         });
         const sharedDueDate =
@@ -228,25 +239,25 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
             : '';
 
         const quickDueChoices = [
-          { label: '今日', value: todayYmd },
-          { label: '明日', value: tomorrowYmd },
-          { label: '+7日', value: nextWeekYmd },
+          { label: t('common.today'), value: todayYmd },
+          { label: t('common.tomorrow'), value: tomorrowYmd },
+          { label: t('common.plus7Days'), value: nextWeekYmd },
         ];
 
         return (
           <div className="quick-palette-row">
             <span className="quick-palette-row-label">
               <Calendar size={12} />
-              <span>期限</span>
+              <span>{t('quickPalette.dueDate')}</span>
             </span>
             <div className="quick-palette-items quick-due-items">
               {quickDueChoices.map(choice => (
                 <button
-                  key={choice.label}
+                  key={choice.value}
                   type="button"
                   disabled={!hasSelection}
                   className={`quick-due-btn ${sharedDueDate === choice.value ? 'active' : ''}`}
-                  title={`期限を ${choice.value} に設定`}
+                  title={t('quickPalette.setDueTitle', { date: choice.value })}
                   onClick={() => onSetDueDate(choice.value)}
                 >
                   {choice.label}
@@ -255,7 +266,7 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
               <input
                 type="date"
                 className="quick-due-input"
-                aria-label="期限日"
+                aria-label={t('quickPalette.dueDateAria')}
                 disabled={!hasSelection}
                 value={sharedDueDate}
                 onChange={e => onSetDueDate(e.target.value || null)}
@@ -264,12 +275,12 @@ export const QuickStylePalette: React.FC<QuickStylePaletteProps> = ({
                 type="button"
                 disabled={!hasSelection || selectedDueDates.every(d => d === '')}
                 className="quick-clear-btn"
-                aria-label="期限をクリア"
-                title="期限をクリア"
+                aria-label={t('quickPalette.clearDueAria')}
+                title={t('quickPalette.clearDueTitle')}
                 onClick={() => onSetDueDate(null)}
               >
                 <Eraser size={12} />
-                <span>クリア</span>
+                <span>{t('common.clear')}</span>
               </button>
             </div>
           </div>

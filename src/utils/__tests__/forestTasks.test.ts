@@ -303,4 +303,79 @@ describe('forestTasks utilities', () => {
     expect(applyTaskPatchToNode(node, { priority: null, dueDate: null })).toBe(true);
     expect(node.attributes).toEqual([{ name: 'ステータス', value: '未着手' }]);
   });
+
+  it('extracts and patches English-tagged tasks while following Option A locale preservation', () => {
+    const today = new Date(2026, 11, 18);
+    const enNode = makeNode('en1', 'Ship v3', {
+      attributes: [
+        { name: 'Status', value: 'In Progress' },
+        { name: 'Priority', value: 'High' },
+        { name: 'Due', value: '2026-12-20' },
+      ],
+    });
+    const jaNode = makeNode('ja1', '仕様作成', {
+      attributes: [{ name: 'ステータス', value: '未着手' }],
+    });
+    const newNode = makeNode('new1', 'New Task');
+
+    const extracted = extractForestTasks(
+      [
+        {
+          id: 'tab_bi',
+          title: 'Bilingual',
+          map: { version: '1.0.1', root: makeNode('root', 'Root', { children: [enNode, jaNode] }) },
+          past: [],
+          future: [],
+          selectedNodeId: 'root',
+        },
+      ],
+      null,
+      today
+    );
+
+    expect(extracted).toHaveLength(2);
+    const enTask = extracted.find(t => t.nodeId === 'en1')!;
+    expect(enTask.status).toBe('進行中');
+    expect(enTask.boardColumn).toBe('進行中');
+    expect(enTask.priority).toBe('高');
+    expect(enTask.dueDate).toBe('2026-12-20');
+
+    // Patching an English node in JA mode preserves English keys/values
+    expect(applyTaskPatchToNode(enNode, { status: '完了', priority: '低' }, 'ja')).toBe(true);
+    expect(enNode.attributes).toEqual([
+      { name: 'Status', value: 'Done' },
+      { name: 'Priority', value: 'Low' },
+      { name: 'Due', value: '2026-12-20' },
+    ]);
+
+    // Patching a Japanese node in EN mode preserves existing Japanese key/value and writes new attr in EN
+    expect(applyTaskPatchToNode(jaNode, { status: '進行中', priority: '中' }, 'en')).toBe(true);
+    expect(jaNode.attributes).toEqual([
+      { name: 'ステータス', value: '進行中' },
+      { name: 'Priority', value: 'Medium' },
+    ]);
+
+    // Adding brand-new task attrs in EN mode writes English keys/values
+    expect(applyTaskPatchToNode(newNode, { status: '未着手', dueDate: '2026-12-25' }, 'en')).toBe(
+      true
+    );
+    expect(newNode.attributes).toEqual([
+      { name: 'Status', value: 'Todo' },
+      { name: 'Due', value: '2026-12-25' },
+    ]);
+
+    // English relative due date hints
+    expect(formatDueDateRelativeLabel('2026-12-16', false, today, 'en')).toBe(
+      '2026-12-16 (2d overdue)'
+    );
+    expect(formatDueDateRelativeLabel('2026-12-18', false, today, 'en')).toBe(
+      '2026-12-18 (Today)'
+    );
+    expect(formatDueDateRelativeLabel('2026-12-19', false, today, 'en')).toBe(
+      '2026-12-19 (Tomorrow)'
+    );
+    expect(formatDueDateRelativeLabel('2026-12-22', false, today, 'en')).toBe(
+      '2026-12-22 (in 4d)'
+    );
+  });
 });

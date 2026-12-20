@@ -1,3 +1,4 @@
+import { translate, type Locale } from '../i18n';
 import type { FreeMindMap, FreeMindNode, NodePosition } from '../types/freemind';
 import { parseForestMindLink } from './nodeLinks';
 import { getNodePlainText, setSubtreePosition } from './treeUtils';
@@ -221,15 +222,16 @@ function makePlaceholderGhostNode(
  */
 export function buildGhostSubtreeFromPreview(
   preview: ResolvedPortalPreview,
-  options: { maxNodes?: number } = {}
+  options: { maxNodes?: number; locale?: Locale } = {}
 ): { entryNode: FreeMindNode; ghostMetaMap: Map<string, GhostNodeMeta> } {
+  const locale = options.locale ?? 'ja';
   if (preview.status === 'loading') {
-    return makePlaceholderGhostNode(preview, 'ポータルを読み込み中…', 'loading');
+    return makePlaceholderGhostNode(preview, translate(locale, 'portal.loading'), 'loading');
   }
   if (preview.status === 'error' || !preview.map) {
     return makePlaceholderGhostNode(
       preview,
-      preview.errorMessage || 'ポータル先を読み込めませんでした',
+      preview.errorMessage || translate(locale, 'portal.loadFailed'),
       'error'
     );
   }
@@ -241,7 +243,7 @@ export function buildGhostSubtreeFromPreview(
   if (!startNode) {
     return makePlaceholderGhostNode(
       preview,
-      `ノード (${preview.targetNodeId}) が見つかりません`,
+      translate(locale, 'portal.nodeNotFound', { id: preview.targetNodeId || '' }),
       'error'
     );
   }
@@ -265,7 +267,10 @@ export function buildGhostSubtreeFromPreview(
     ghostMetaMap.set(ghostId, {
       portalSourceNodeId: preview.sourceNodeId,
       originalNodeId: src.id,
-      targetTitle: preview.targetTitle || getNodePlainText(preview.map!.root) || '別マップ',
+      targetTitle:
+        preview.targetTitle ||
+        getNodePlainText(preview.map!.root) ||
+        translate(locale, 'portal.otherMap'),
       targetKind: preview.targetKind,
       targetFilePath: preview.targetFilePath,
       targetTabId: preview.targetTabId,
@@ -308,14 +313,14 @@ export function buildGhostSubtreeFromPreview(
 
   const entryNode = cloneNode(startNode, true);
   if (!entryNode) {
-    return makePlaceholderGhostNode(preview, 'ポータルを生成できませんでした', 'error');
+    return makePlaceholderGhostNode(preview, translate(locale, 'portal.buildFailed'), 'error');
   }
 
   if (truncatedCount > 0) {
     const moreId = `ghost::${preview.sourceNodeId}::more`;
     entryNode.children.push({
       id: moreId,
-      text: `… 他 ${truncatedCount} ノード (クリックで元マップを開く)`,
+      text: translate(locale, 'portal.truncatedMore', { count: truncatedCount }),
       style: 'fork',
       folded: false,
       icons: [],
@@ -345,7 +350,8 @@ export function buildGhostSubtreeFromPreview(
  */
 export function injectPortalSubtrees(
   root: FreeMindNode,
-  resolvedPortals?: Map<string, ResolvedPortalPreview>
+  resolvedPortals?: Map<string, ResolvedPortalPreview>,
+  locale: Locale = 'ja'
 ): {
   augmentedRoot: FreeMindNode;
   ghostMetaMap: Map<string, GhostNodeMeta>;
@@ -374,7 +380,9 @@ export function injectPortalSubtrees(
       return { ...node, children: clonedChildren };
     }
 
-    const { entryNode, ghostMetaMap: portalMeta } = buildGhostSubtreeFromPreview(portal);
+    const { entryNode, ghostMetaMap: portalMeta } = buildGhostSubtreeFromPreview(portal, {
+      locale,
+    });
     portalEntryIds.add(entryNode.id);
     for (const [k, v] of portalMeta.entries()) {
       ghostMetaMap.set(k, v);

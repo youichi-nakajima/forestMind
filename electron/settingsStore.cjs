@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { sanitizeLanguageSetting } = require('./i18n.cjs');
 
 const MAX_RECENT_FILES = 15;
 const MAX_FOREST_FOLDERS = 12;
@@ -408,6 +409,20 @@ function createSettingsStore(settingsFilePath) {
     return nextUsage;
   }
 
+  function getLanguage() {
+    return sanitizeLanguageSetting(readSettings().language);
+  }
+
+  function saveLanguage(setting) {
+    const safe = sanitizeLanguageSetting(setting);
+    const current = readSettings();
+    writeSettings({
+      ...current,
+      language: safe,
+    });
+    return safe;
+  }
+
   return {
     getLastUsedDir,
     saveLastUsedDir,
@@ -423,6 +438,8 @@ function createSettingsStore(settingsFilePath) {
     deleteCustomTemplate,
     getTemplateUsage,
     recordTemplateUsage,
+    getLanguage,
+    saveLanguage,
   };
 }
 

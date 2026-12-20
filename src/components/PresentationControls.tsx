@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { useI18n } from '../i18n/context';
 import {
   Play,
   Pause,
@@ -67,6 +68,7 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
   onToggleFullscreen,
   onSeek,
 }) => {
+  const { t } = useI18n();
   // Global presentation shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -135,11 +137,11 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
               {totalSteps > 0 ? `${currentStepIndex + 1} / ${totalSteps}` : '0 / 0'}
             </span>
             <span className="player-node-title" title={currentStep?.node.text}>
-              {currentStep?.node.text || 'ノード'}
+              {currentStep?.node.text || t('presentation.nodeFallback')}
             </span>
             {currentStep?.parentText && (
               <span className="player-parent-hint">
-                (親: {currentStep.parentText})
+                {t('presentation.parentHint', { text: currentStep.parentText })}
               </span>
             )}
           </div>
@@ -150,29 +152,29 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
               <button
                 type="button"
                 className={`player-mode-btn ${mode === 'topic' ? 'active' : ''}`}
-                title="トピック順 (深さ優先・主題ごとに展開)"
+                title={t('presentation.modeTopicTitle')}
                 onClick={() => onChangeMode('topic')}
               >
                 <GitBranch size={13} />
-                <span>トピック順</span>
+                <span>{t('presentation.modeTopic')}</span>
               </button>
               <button
                 type="button"
                 className={`player-mode-btn ${mode === 'breadth' ? 'active' : ''}`}
-                title="階層順 (幅優先・全体の骨格から順次)"
+                title={t('presentation.modeBreadthTitle')}
                 onClick={() => onChangeMode('breadth')}
               >
                 <Layers size={13} />
-                <span>階層順</span>
+                <span>{t('presentation.modeBreadth')}</span>
               </button>
               <button
                 type="button"
                 className={`player-mode-btn ${mode === 'chronological' ? 'active' : ''}`}
-                title="時系列順 (CREATED・思考の歴史を再現)"
+                title={t('presentation.modeChronologicalTitle')}
                 onClick={() => onChangeMode('chronological')}
               >
                 <Clock size={13} />
-                <span>時系列</span>
+                <span>{t('presentation.modeChronological')}</span>
               </button>
             </div>
 
@@ -180,7 +182,7 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
             <button
               type="button"
               className="player-close-btn"
-              title="プレゼンテーションを終了 (Esc)"
+              title={t('presentation.closeTitle')}
               onClick={onClose}
             >
               <X size={16} />
@@ -203,7 +205,7 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
             value={currentStepIndex}
             onChange={e => onSeek(parseInt(e.target.value, 10))}
             className="player-timeline-slider"
-            aria-label="再生位置"
+            aria-label={t('presentation.seekAria')}
           />
         </div>
 
@@ -214,7 +216,7 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
             <button
               type="button"
               className="player-btn icon-only"
-              title="最初から再生 (Home)"
+              title={t('presentation.restartTitle')}
               onClick={onReset}
             >
               <RotateCcw size={15} />
@@ -226,7 +228,7 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
             <button
               type="button"
               className="player-btn icon-only"
-              title="前へ (←)"
+              title={t('presentation.prevTitle')}
               disabled={currentStepIndex <= 0}
               onClick={onPrev}
             >
@@ -236,7 +238,7 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
             <button
               type="button"
               className={`player-btn play-btn ${isPlaying ? 'playing' : ''}`}
-              title={isPlaying ? '一時停止 (Space)' : '自動再生 (Space)'}
+              title={isPlaying ? t('presentation.pauseTitle') : t('presentation.playTitle')}
               onClick={onTogglePlay}
             >
               {isPlaying ? <Pause size={20} /> : <Play size={20} className="play-icon-offset" />}
@@ -245,7 +247,7 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
             <button
               type="button"
               className="player-btn icon-only"
-              title="次へ (→)"
+              title={t('presentation.nextTitle')}
               disabled={currentStepIndex >= totalSteps - 1}
               onClick={onNext}
             >
@@ -261,13 +263,13 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
                 className="player-speed-select"
                 value={speed}
                 onChange={e => onChangeSpeed(parseFloat(e.target.value))}
-                title="1ステップあたりの間隔"
+                title={t('presentation.speedTitle')}
               >
-                <option value="0.5">最速 (0.5秒)</option>
-                <option value="1.0">速め (1秒)</option>
-                <option value="2.0">標準 (2秒)</option>
-                <option value="3.5">ゆったり (3.5秒)</option>
-                <option value="5.0">じっくり (5秒)</option>
+                <option value="0.5">{t('presentation.speed05')}</option>
+                <option value="1.0">{t('presentation.speed10')}</option>
+                <option value="2.0">{t('presentation.speed20')}</option>
+                <option value="3.5">{t('presentation.speed35')}</option>
+                <option value="5.0">{t('presentation.speed50')}</option>
               </select>
             </div>
 
@@ -278,8 +280,8 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
                 className={`player-btn icon-only ${isSoundEnabled ? 'active' : ''}`}
                 title={
                   isSoundEnabled
-                    ? 'シャボン玉効果音: ON (ノード出現時にポップ音)'
-                    : 'シャボン玉効果音: OFF (ミュート)'
+                    ? t('presentation.soundOnTitle')
+                    : t('presentation.soundOffTitle')
                 }
                 onClick={onToggleSound}
               >
@@ -294,8 +296,8 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
                 className={`player-btn icon-only ${isSpotlightEnabled ? 'active' : ''}`}
                 title={
                   isSpotlightEnabled
-                    ? 'スポットライト演出: ON (現在パスを強調・他を減光) [L]'
-                    : 'スポットライト演出: OFF (全体を均等表示) [L]'
+                    ? t('presentation.spotlightOnTitle')
+                    : t('presentation.spotlightOffTitle')
                 }
                 onClick={onToggleSpotlight}
               >
@@ -309,8 +311,8 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
               className={`player-btn icon-only ${autoCenter ? 'active' : ''}`}
               title={
                 autoCenter
-                  ? '自動カメラ追従: ON (ノードを中央にフォーカス) [C]'
-                  : '自動カメラ追従: OFF [C]'
+                  ? t('presentation.autoCenterOnTitle')
+                  : t('presentation.autoCenterOffTitle')
               }
               onClick={onToggleAutoCenter}
             >
@@ -324,8 +326,8 @@ export const PresentationControls: React.FC<PresentationControlsProps> = ({
                 className={`player-btn icon-only ${isFullscreen ? 'active' : ''}`}
                 title={
                   isFullscreen
-                    ? '通常表示に戻す [F]'
-                    : 'シネマ全画面モード [F]'
+                    ? t('presentation.fullscreenExitTitle')
+                    : t('presentation.fullscreenEnterTitle')
                 }
                 onClick={onToggleFullscreen}
               >

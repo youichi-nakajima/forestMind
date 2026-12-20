@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect, useMemo, useCallback } from 'react';
+import { useI18n } from '../i18n/context';
 import { FreeMindMap, FreeMindNode } from '../types/freemind';
 import { computeLayout, LayoutNode, EdgePath } from '../utils/layout';
 import { computeMapBounds } from '../utils/exportImage';
@@ -180,6 +181,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
   isSpotlightEnabled = true,
   spotlightNodeIds,
 }) => {
+  const { locale, t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const [isPanning, setIsPanning] = useState(false);
@@ -240,8 +242,8 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
   }, [isPresentationActive, resolvedPortals]);
 
   const { augmentedRoot, ghostMetaMap, portalEntryIds } = useMemo(
-    () => injectPortalSubtrees(effectiveRoot, effectivePortals),
-    [effectiveRoot, effectivePortals]
+    () => injectPortalSubtrees(effectiveRoot, effectivePortals, locale),
+    [effectiveRoot, effectivePortals, locale]
   );
 
   // Compute layout tree, curved edge paths, arrow links, and clouds
@@ -410,7 +412,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
     const target = layoutNodes.get(editingNodeId);
     if (target) {
       const rawText = target.node.text || '';
-      setEditingText(rawText === '新規ノード' ? '' : rawText);
+      setEditingText(rawText === '新規ノード' || rawText === 'New Node' ? '' : rawText);
     }
   }, [editingNodeId, layoutNodes]);
 
@@ -1061,13 +1063,13 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                 >
                   <Layers size={11} />
                   <span className="portal-header-title">{box.targetTitle}</span>
-                  <span className="portal-readonly-tag">参照専用</span>
+                  <span className="portal-readonly-tag">{t('canvas.portalReadonly')}</span>
                 </span>
                 {onOpenPortalTarget && (box.targetFilePath || box.targetTabId) && (
                   <button
                     type="button"
                     className="portal-open-tab-btn"
-                    title="このマップを別タブで開く"
+                    title={t('canvas.portalOpenTabTitle')}
                     onClick={() =>
                       onOpenPortalTarget({
                         kind: box.targetKind,
@@ -1077,7 +1079,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                       })
                     }
                   >
-                    <span>別タブで開く</span>
+                    <span>{t('canvas.portalOpenTab')}</span>
                     <ArrowUpRight size={11} />
                   </button>
                 )}
@@ -1085,7 +1087,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                   <button
                     type="button"
                     className="portal-close-btn"
-                    title="ポータル展開を閉じる"
+                    title={t('canvas.portalCloseTitle')}
                     onClick={() => onTogglePortal(box.sourceNodeId)}
                   >
                     <X size={11} />
@@ -1197,7 +1199,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                     }`}
                   title={
                     ghostMeta && ghostMeta.status === 'loaded'
-                      ? `クリックで元マップ「${ghostMeta.targetTitle}」を開く (参照専用)`
+                      ? t('canvas.portalGhostTitle', { title: ghostMeta.targetTitle })
                       : undefined
                   }
                   style={{
@@ -1345,7 +1347,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                           target={isExternalLink ? '_blank' : undefined}
                           rel="noopener noreferrer"
                           className="node-link-btn"
-                          title={`リンクを開く: ${node.link}`}
+                          title={t('canvas.openLinkTitle', { link: node.link || '' })}
                           onClick={e => {
                             e.stopPropagation();
                             handleLinkClick(e, node.link!);
@@ -1359,13 +1361,13 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                             className={`node-portal-btn ${isPortalExpanded ? 'active' : ''}`}
                             title={
                               isPortalExpanded
-                                ? 'ポータル展開を閉じる'
-                                : 'リンク先ツリーをポータル展開 (参照専用)'
+                                ? t('canvas.portalToggleCloseReadonly')
+                                : t('canvas.portalToggleOpenReadonly')
                             }
                             aria-label={
                               isPortalExpanded
-                                ? 'ポータル展開を閉じる'
-                                : 'リンク先ツリーをポータル展開'
+                                ? t('canvas.portalToggleCloseReadonly')
+                                : t('canvas.portalToggleOpen')
                             }
                             onClick={e => {
                               e.stopPropagation();
@@ -1386,7 +1388,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                       className={`node-note-indicator ${
                         notePopover?.nodeId === lNode.id && notePopover.pinned ? 'pinned' : ''
                       }`}
-                      title="ノートを表示（クリックで固定）"
+                      title={t('canvas.showNoteTitle')}
                       onMouseEnter={() => {
                         if (noteHoverTimerRef.current !== null) {
                           window.clearTimeout(noteHoverTimerRef.current);
@@ -1447,7 +1449,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                   {!ghostMeta && hasChildren && (!isDisplayRoot || node.folded) && (
                     <button
                       className={`fold-handle ${node.folded ? 'folded' : 'unfolded'}`}
-                      title={node.folded ? '展開する (Space)' : '折りたたむ (Space)'}
+                      title={node.folded ? t('canvas.unfoldTitle') : t('canvas.foldTitle')}
                       onClick={e => {
                         e.stopPropagation();
                         onToggleFold(lNode.id, true);
@@ -1461,7 +1463,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                       {node.folded && hiddenMatchCount > 0 && (
                         <span
                           className="filter-hidden-match-badge"
-                          title={`折りたたみ内に ${hiddenMatchCount} 件の一致`}
+                          title={t('canvas.hiddenMatchTitle', { count: hiddenMatchCount })}
                         >
                           +{hiddenMatchCount}
                         </span>
@@ -1493,13 +1495,13 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
           <div className="minimap-header">
             <span className="minimap-title">
               <MapIcon size={12} />
-              <span>全体マップ</span>
+              <span>{t('canvas.minimapTitle')}</span>
             </span>
             <div className="minimap-actions">
               <button
                 type="button"
                 className="minimap-action-btn"
-                title={isMinimapCollapsed ? 'ミニマップを展開' : 'ミニマップを折りたたむ'}
+                title={isMinimapCollapsed ? t('canvas.minimapExpand') : t('canvas.minimapCollapse')}
                 onClick={() => setIsMinimapCollapsed(prev => !prev)}
               >
                 {isMinimapCollapsed ? <MapIcon size={12} /> : <Minus size={12} />}
@@ -1589,8 +1591,8 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                 <button
                   type="button"
                   className="minimap-action-btn"
-                  title="ズームアウト"
-                  aria-label="ズームアウト"
+                  title={t('canvas.zoomOut')}
+                  aria-label={t('canvas.zoomOut')}
                   onClick={onZoomOut}
                 >
                   <ZoomOut size={13} />
@@ -1599,7 +1601,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
               <button
                 type="button"
                 className="minimap-zoom-percent"
-                title="表示を 100% / 中央にリセット"
+                title={t('canvas.zoomReset100')}
                 onClick={onResetZoom}
               >
                 {Math.round(zoomScale * 100)}%
@@ -1608,8 +1610,8 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                 <button
                   type="button"
                   className="minimap-action-btn"
-                  title="ズームイン"
-                  aria-label="ズームイン"
+                  title={t('canvas.zoomIn')}
+                  aria-label={t('canvas.zoomIn')}
                   onClick={onZoomIn}
                 >
                   <ZoomIn size={13} />
@@ -1620,8 +1622,8 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                 <button
                   type="button"
                   className="minimap-action-btn"
-                  title="表示リセット (100% / 中央)"
-                  aria-label="表示リセット"
+                  title={t('canvas.zoomResetTitle')}
+                  aria-label={t('canvas.zoomResetAria')}
                   onClick={onResetZoom}
                 >
                   <RotateCcw size={12} />
@@ -1631,8 +1633,8 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                 <button
                   type="button"
                   className="minimap-action-btn"
-                  title="マップ全体を表示に合わせる (Ctrl+0)"
-                  aria-label="マップ全体を表示に合わせる"
+                  title={t('canvas.fitScreen')}
+                  aria-label={t('canvas.fitScreenAria')}
                   onClick={onFitToScreen}
                 >
                   <Maximize2 size={12} />
@@ -1687,13 +1689,13 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
             <div className="note-popover-header">
               <span className="note-popover-title">
                 <FileText size={13} />
-                <span>{pLayout.node.text || 'ノート'}</span>
+                <span>{pLayout.node.text || t('canvas.noteFallback')}</span>
               </span>
               <div className="note-popover-actions">
                 <button
                   type="button"
                   className="note-popover-btn"
-                  title="プロパティパネルで編集"
+                  title={t('canvas.noteEditTitle')}
                   onClick={() => {
                     setSelectedNodeId(pLayout.id);
                     setNotePopover(null);
@@ -1714,7 +1716,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                   <button
                     type="button"
                     className="note-popover-btn danger"
-                    title="ノートを削除"
+                    title={t('canvas.noteDeleteTitle')}
                     onClick={() => {
                       onClearNote(pLayout.id);
                       setNotePopover(null);
@@ -1726,7 +1728,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                 <button
                   type="button"
                   className="note-popover-btn"
-                  title="閉じる (Esc)"
+                  title={t('canvas.noteCloseTitle')}
                   onClick={() => setNotePopover(null)}
                 >
                   <X size={13} />

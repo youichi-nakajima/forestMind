@@ -91,4 +91,25 @@ describe('mapFilter', () => {
     expect(narrowed.matchedNodeIds).toEqual(['n_visible']);
     expect(narrowed.hiddenMatchCounts.size).toBe(0);
   });
+
+  it('matches Japanese and English equivalent attributes across languages', () => {
+    const enCriteria = toggleFilterAttribute(
+      toggleFilterAttribute(EMPTY_MAP_FILTER, 'Status', 'In Progress'),
+      'Priority',
+      'High'
+    );
+    const res = evaluateMapFilter(root, enCriteria);
+    expect(res.matchedNodeIds).toEqual(['n_visible']);
+
+    const enNode = makeNode('n_en', 'English Task', {
+      attributes: [
+        { name: 'Status', value: 'Done' },
+        { name: 'Priority', value: 'Low' },
+      ],
+    });
+    const jaCriteria = toggleFilterAttribute(EMPTY_MAP_FILTER, 'ステータス', '完了');
+    expect(evaluateMapFilter(makeNode('r', 'R', { children: [enNode] }), jaCriteria).matchedNodeIds).toEqual([
+      'n_en',
+    ]);
+  });
 });

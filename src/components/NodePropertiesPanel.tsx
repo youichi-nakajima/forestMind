@@ -1,9 +1,14 @@
 import React, { useState } from 'react';
+import { useI18n } from '../i18n/context';
 import { FreeMindNode, NodeStyle, FreeMindMap } from '../types/freemind';
+import {
+  classifyAttributeKey,
+  getLocalizedAttributeName,
+} from '../utils/bilingualAttributes';
 import { CLOUD_PALETTE } from '../utils/layout';
 import { noteHtmlToPlainText, plainTextToNoteHtml } from '../utils/noteRenderer';
-import { NODE_ICONS } from '../utils/quickStyle';
-import { formatLocalDateYmd, parseDueDateYmd, TASK_DUE_DATE_ATTR } from '../utils/forestTasks';
+import { getNodeIconLabel, NODE_ICONS } from '../utils/quickStyle';
+import { formatLocalDateYmd, parseDueDateYmd } from '../utils/forestTasks';
 import {
   Palette,
   Type,
@@ -34,6 +39,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
   onUpdate,
   onClose,
 }) => {
+  const { locale, t } = useI18n();
   const [newAttrName, setNewAttrName] = useState('');
   const [newAttrValue, setNewAttrValue] = useState('');
   const [selectedDestId, setSelectedDestId] = useState('');
@@ -44,7 +50,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
   const allOtherNodes: { id: string; text: string }[] = [];
   function collectNodes(n: FreeMindNode) {
     if (n.id !== node?.id) {
-      allOtherNodes.push({ id: n.id, text: n.text || '(無題ノード)' });
+      allOtherNodes.push({ id: n.id, text: n.text || t('common.untitledNode') });
     }
     for (const c of n.children) collectNodes(c);
   }
@@ -76,12 +82,13 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
     onUpdate({ attributes: newAttrs });
   };
 
-  const rawDueDateAttr = node.attributes.find(a => a.name === TASK_DUE_DATE_ATTR)?.value ?? '';
+  const existingDueAttr = node.attributes.find(a => classifyAttributeKey(a.name) === 'dueDate');
+  const rawDueDateAttr = existingDueAttr?.value ?? '';
   const normalizedDueDate = parseDueDateYmd(rawDueDateAttr)?.normalized ?? '';
 
   const handleSetDueDate = (nextDue: string) => {
     const trimmed = nextDue.trim();
-    const withoutDue = node.attributes.filter(a => a.name !== TASK_DUE_DATE_ATTR);
+    const withoutDue = node.attributes.filter(a => classifyAttributeKey(a.name) !== 'dueDate');
     if (!trimmed) {
       if (withoutDue.length !== node.attributes.length) {
         onUpdate({ attributes: withoutDue });
@@ -89,29 +96,29 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
       return;
     }
     const normalized = parseDueDateYmd(trimmed)?.normalized ?? trimmed;
-    const existingIdx = node.attributes.findIndex(a => a.name === TASK_DUE_DATE_ATTR);
-    if (existingIdx !== -1) {
+    const targetName = existingDueAttr?.name ?? getLocalizedAttributeName('dueDate', locale);
+    if (existingDueAttr) {
       const updated = [];
       let replaced = false;
       for (const attr of node.attributes) {
-        if (attr.name !== TASK_DUE_DATE_ATTR) {
+        if (classifyAttributeKey(attr.name) !== 'dueDate') {
           updated.push(attr);
         } else if (!replaced) {
-          updated.push({ name: TASK_DUE_DATE_ATTR, value: normalized });
+          updated.push({ name: targetName, value: normalized });
           replaced = true;
         }
       }
       onUpdate({ attributes: updated });
     } else {
-      onUpdate({ attributes: [...node.attributes, { name: TASK_DUE_DATE_ATTR, value: normalized }] });
+      onUpdate({ attributes: [...node.attributes, { name: targetName, value: normalized }] });
     }
   };
 
   return (
     <aside className="properties-panel">
       <div className="panel-header">
-        <h3>ノードプロパティ</h3>
-        <button className="panel-close-btn" onClick={onClose} title="閉じる">
+        <h3>{t('properties.title')}</h3>
+        <button className="panel-close-btn" onClick={onClose} title={t('common.close')}>
           <X size={16} />
         </button>
       </div>
@@ -121,7 +128,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
         <div className="form-group">
           <label className="form-label">
             <Type size={14} />
-            <span>テキスト</span>
+            <span>{t('properties.text')}</span>
           </label>
           <input
             type="text"
@@ -135,20 +142,20 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
         <div className="form-group">
           <label className="form-label">
             <Palette size={14} />
-            <span>ノードスタイル</span>
+            <span>{t('properties.nodeStyle')}</span>
           </label>
           <div className="style-segmented-control">
             <button
               className={`segment-btn ${node.style !== 'bubble' ? 'active' : ''}`}
               onClick={() => onUpdate({ style: 'fork' as NodeStyle })}
             >
-              Fork (下線)
+              {t('properties.styleFork')}
             </button>
             <button
               className={`segment-btn ${node.style === 'bubble' ? 'active' : ''}`}
               onClick={() => onUpdate({ style: 'bubble' as NodeStyle })}
             >
-              Bubble (枠線)
+              {t('properties.styleBubble')}
             </button>
           </div>
         </div>
@@ -156,7 +163,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
         {/* Colors */}
         <div className="form-row">
           <div className="form-group half">
-            <label className="form-label">文字色</label>
+            <label className="form-label">{t('properties.textColor')}</label>
             <div className="color-picker-row">
               <input
                 type="color"
@@ -168,7 +175,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
             </div>
           </div>
           <div className="form-group half">
-            <label className="form-label">背景色</label>
+            <label className="form-label">{t('properties.bgColor')}</label>
             <div className="color-picker-row">
               <input
                 type="color"
@@ -180,7 +187,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
                 <button
                   className="color-clear-btn"
                   onClick={() => onUpdate({ backgroundColor: undefined })}
-                  title="背景色をクリア"
+                  title={t('properties.clearBgTitle')}
                 >
                   ✕
                 </button>
@@ -192,7 +199,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
         {/* Font */}
         <div className="form-row">
           <div className="form-group half">
-            <label className="form-label">フォントサイズ</label>
+            <label className="form-label">{t('properties.fontSize')}</label>
             <input
               type="number"
               className="form-input"
@@ -207,7 +214,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
             />
           </div>
           <div className="form-group half">
-            <label className="form-label">装飾</label>
+            <label className="form-label">{t('properties.decoration')}</label>
             <div className="font-style-toggles">
               <button
                 className={`toggle-btn ${node.font?.bold ? 'active' : ''}`}
@@ -237,13 +244,13 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
         <div className="form-group">
           <label className="form-label">
             <LinkIcon size={14} />
-            <span>リンク (URL / パス)</span>
+            <span>{t('properties.link')}</span>
           </label>
           <div className="add-attribute-row">
             <input
               type="text"
               className="form-input attr-input"
-              placeholder="https://... または ./submap.mm"
+              placeholder={t('properties.linkPlaceholder')}
               value={node.link || ''}
               onChange={e => onUpdate({ link: e.target.value || undefined })}
             />
@@ -251,7 +258,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
               <button
                 type="button"
                 className="add-attr-btn"
-                title="別の .mm ファイルを選択してリンク"
+                title={t('properties.pickMmTitle')}
                 onClick={async () => {
                   const res = await window.electronAPI?.pickTargetMmFile(currentFilePath);
                   if (res?.linkValue) {
@@ -259,7 +266,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
                   }
                 }}
               >
-                .mm参照
+                {t('properties.pickMm')}
               </button>
             )}
           </div>
@@ -269,12 +276,12 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
         <div className="form-group">
           <label className="form-label">
             <FileText size={14} />
-            <span>詳細ノート</span>
+            <span>{t('properties.note')}</span>
           </label>
           <textarea
             className="form-textarea"
             rows={3}
-            placeholder="ノードの詳細説明やメモ..."
+            placeholder={t('properties.notePlaceholder')}
             value={noteHtmlToPlainText(node.noteHtml)}
             onChange={e =>
               onUpdate({
@@ -288,7 +295,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
         <div className="form-group">
           <label className="form-label">
             <Cloud size={14} />
-            <span>クラウド (囲み枠)</span>
+            <span>{t('properties.cloud')}</span>
           </label>
           <div className="color-picker-row">
             <label className="checkbox-label">
@@ -304,7 +311,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
                   }
                 }}
               />
-              <span>有効</span>
+              <span>{t('properties.enabled')}</span>
             </label>
             {node.cloud && (
               <input
@@ -339,7 +346,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
         <div className="form-group">
           <label className="form-label">
             <MoveRight size={14} />
-            <span>矢印リンク (関連線)</span>
+            <span>{t('properties.arrowLinks')}</span>
           </label>
           {node.arrowLinks.length > 0 && (
             <div className="attributes-table">
@@ -354,7 +361,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
                         const newLinks = node.arrowLinks.filter((_, i) => i !== idx);
                         onUpdate({ arrowLinks: newLinks });
                       }}
-                      title="矢印削除"
+                      title={t('properties.deleteArrowTitle')}
                     >
                       <Trash2 size={12} />
                     </button>
@@ -369,7 +376,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
               value={selectedDestId}
               onChange={e => setSelectedDestId(e.target.value)}
             >
-              <option value="">接続先ノードを選択...</option>
+              <option value="">{t('properties.selectDest')}</option>
               {allOtherNodes.map(n => (
                 <option key={n.id} value={n.id}>
                   {n.text}
@@ -388,7 +395,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
                 onUpdate({ arrowLinks: newLinks });
                 setSelectedDestId('');
               }}
-              title="矢印リンク追加"
+              title={t('properties.addArrowTitle')}
             >
               <Plus size={14} />
             </button>
@@ -399,17 +406,18 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
         <div className="form-group">
           <label className="form-label">
             <Smile size={14} />
-            <span>アイコン</span>
+            <span>{t('properties.icons')}</span>
           </label>
           <div className="icons-palette">
             {NODE_ICONS.map(ic => {
+              const label = getNodeIconLabel(ic.builtin, locale);
               const active = node.icons.some(i => i.builtin === ic.builtin);
               return (
                 <button
                   key={ic.builtin}
                   type="button"
                   className={`icon-palette-btn ${active ? 'active' : ''}`}
-                  title={`${ic.label}${ic.key ? ` (Alt+${ic.key})` : ''}`}
+                  title={`${label}${ic.key ? ` (Alt+${ic.key})` : ''}`}
                   onClick={() => handleToggleIcon(ic.builtin)}
                 >
                   <span>{ic.emoji}</span>
@@ -420,18 +428,18 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
           </div>
         </div>
 
-        {/* Due Date (FreeMind standard attribute: 期限) */}
+        {/* Due Date (FreeMind standard attribute: 期限 / Due) */}
         <div className="form-group">
           <label className="form-label" htmlFor="node-prop-due-date">
             <Calendar size={14} />
-            <span>期限 (Due Date)</span>
+            <span>{t('properties.dueDate')}</span>
           </label>
           <div className="prop-due-row">
             <input
               id="node-prop-due-date"
               type="date"
               className="form-input prop-due-input"
-              aria-label="期限 (Due Date)"
+              aria-label={t('properties.dueDate')}
               value={normalizedDueDate}
               onChange={e => handleSetDueDate(e.target.value)}
             />
@@ -439,18 +447,18 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
               type="button"
               className="prop-due-btn"
               onClick={() => handleSetDueDate(formatLocalDateYmd(new Date()))}
-              title="今日の日付を設定"
+              title={t('properties.setTodayTitle')}
             >
-              今日
+              {t('common.today')}
             </button>
             <button
               type="button"
               className="prop-due-btn"
               disabled={!rawDueDateAttr}
               onClick={() => handleSetDueDate('')}
-              title="期限をクリア"
+              title={t('properties.clearDueTitle')}
             >
-              クリア
+              {t('common.clear')}
             </button>
           </div>
         </div>
@@ -459,7 +467,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
         <div className="form-group">
           <label className="form-label">
             <Tag size={14} />
-            <span>属性 (Attributes)</span>
+            <span>{t('properties.attributes')}</span>
           </label>
           {node.attributes.length > 0 && (
             <div className="attributes-table">
@@ -471,7 +479,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
                   <button
                     className="attr-delete-btn"
                     onClick={() => handleDeleteAttribute(idx)}
-                    title="属性削除"
+                    title={t('properties.deleteAttrTitle')}
                   >
                     <Trash2 size={12} />
                   </button>
@@ -482,14 +490,14 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
           <div className="add-attribute-row">
             <input
               type="text"
-              placeholder="属性名"
+              placeholder={t('properties.attrNamePlaceholder')}
               className="form-input attr-input"
               value={newAttrName}
               onChange={e => setNewAttrName(e.target.value)}
             />
             <input
               type="text"
-              placeholder="値"
+              placeholder={t('properties.attrValuePlaceholder')}
               className="form-input attr-input"
               value={newAttrValue}
               onChange={e => setNewAttrValue(e.target.value)}
@@ -500,7 +508,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
             <button
               className="add-attr-btn"
               onClick={handleAddAttribute}
-              title="属性追加"
+              title={t('properties.addAttrTitle')}
             >
               <Plus size={14} />
             </button>

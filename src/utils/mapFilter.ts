@@ -1,4 +1,5 @@
 import type { FreeMindNode } from '../types/freemind';
+import { areEquivalentAttributes, classifyAttributeKey } from './bilingualAttributes';
 import { findMatchingColorPreset } from './quickStyle';
 
 export interface MapFilterAttributeCriterion {
@@ -73,12 +74,13 @@ export function toggleFilterAttribute(
   name: string,
   value: string
 ): MapFilterCriteria {
-  const exists = criteria.attributes.some(a => a.name === name && a.value === value);
+  const target = { name, value };
+  const exists = criteria.attributes.some(a => areEquivalentAttributes(a, target));
   return {
     ...criteria,
     attributes: exists
-      ? criteria.attributes.filter(a => !(a.name === name && a.value === value))
-      : [...criteria.attributes, { name, value }],
+      ? criteria.attributes.filter(a => !areEquivalentAttributes(a, target))
+      : [...criteria.attributes, target],
   };
 }
 
@@ -110,16 +112,18 @@ export function nodeMatchesFilter(
   }
 
   if (criteria.attributes.length > 0) {
-    const byName = new Map<string, string[]>();
+    const byGroup = new Map<string, MapFilterAttributeCriterion[]>();
     for (const attr of criteria.attributes) {
-      const list = byName.get(attr.name) ?? [];
-      list.push(attr.value);
-      byName.set(attr.name, list);
+      const kind = classifyAttributeKey(attr.name);
+      const groupKey = kind ? `kind:${kind}` : `raw:${attr.name}`;
+      const list = byGroup.get(groupKey) ?? [];
+      list.push(attr);
+      byGroup.set(groupKey, list);
     }
 
-    for (const [attrName, allowedValues] of byName.entries()) {
-      const hasMatch = node.attributes.some(
-        a => a.name === attrName && allowedValues.includes(a.value)
+    for (const allowedAttrs of byGroup.values()) {
+      const hasMatch = node.attributes.some(nodeAttr =>
+        allowedAttrs.some(targetAttr => areEquivalentAttributes(nodeAttr, targetAttr))
       );
       if (!hasMatch) {
         return false;

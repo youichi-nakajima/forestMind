@@ -1,5 +1,6 @@
 import type { MapTab } from '../hooks/useMindMap';
-import { initialFreeMindMap } from '../data/defaultMap';
+import { getInitialFreeMindMap } from '../data/defaultMap';
+import type { Locale } from '../i18n/types';
 import { parseFreeMindXml } from '../parser/freemindParser';
 import { serializeFreeMindXml } from '../parser/freemindSerializer';
 import { normalizeTabOrder } from './tabOrder';
@@ -18,14 +19,15 @@ export interface SerializedTab {
   xml: string;
 }
 
-export function createDefaultTab(): MapTab {
+export function createDefaultTab(locale: Locale = 'ja'): MapTab {
+  const defaultMap = getInitialFreeMindMap(locale);
   return {
     id: 'tab_default',
-    title: initialFreeMindMap.root.text || 'forestMind',
-    map: initialFreeMindMap,
+    title: defaultMap.root.text || 'forestMind',
+    map: defaultMap,
     past: [],
     future: [],
-    selectedNodeId: initialFreeMindMap.root.id,
+    selectedNodeId: defaultMap.root.id,
     isDirty: false,
     savedPastLength: 0,
   };
@@ -88,7 +90,9 @@ export interface LoadTabsResult {
   failedTabTitles: string[];
 }
 
-export function loadTabsFromStorage(): LoadTabsResult {
+export function loadTabsFromStorage(locale: Locale = 'ja'): LoadTabsResult {
+  const untitledFallback = locale === 'en' ? 'Untitled Map' : '無題マップ';
+  const allDataFallback = locale === 'en' ? '(All saved data)' : '(保存データ全体)';
   const reloadFromDiskIds: string[] = [];
   const failedTabTitles: string[] = [];
   const failedEntries: unknown[] = [];
@@ -106,7 +110,7 @@ export function loadTabsFromStorage(): LoadTabsResult {
     } catch (e) {
       console.warn('Failed to parse saved tabs:', e);
       backupCorruptTabData([saved]);
-      failedTabTitles.push('(保存データ全体)');
+      failedTabTitles.push(allDataFallback);
     }
 
     if (Array.isArray(parsed)) {
@@ -121,7 +125,7 @@ export function loadTabsFromStorage(): LoadTabsResult {
           const dirty = needsReload ? false : Boolean(entry.isDirty);
           tabs.push({
             id: entry.id,
-            title: entry.title || mapObj.root.text || '無題マップ',
+            title: entry.title || mapObj.root.text || untitledFallback,
             filePath: entry.filePath,
             map: mapObj,
             past: [],
@@ -134,7 +138,7 @@ export function loadTabsFromStorage(): LoadTabsResult {
         } catch (e) {
           console.warn('Failed to restore a saved tab:', e);
           failedEntries.push(entry);
-          failedTabTitles.push(entry?.title || entry?.filePath || entry?.id || '無題マップ');
+          failedTabTitles.push(entry?.title || entry?.filePath || entry?.id || untitledFallback);
         }
       }
 
@@ -148,7 +152,7 @@ export function loadTabsFromStorage(): LoadTabsResult {
   }
 
   return {
-    tabs: [createDefaultTab()],
+    tabs: [createDefaultTab(locale)],
     reloadFromDiskIds: [],
     failedTabTitles,
   };
@@ -158,7 +162,8 @@ export function prepareTabsForAppClose(
   tabs: MapTab[],
   activeTabId: string,
   savedOverrides: Map<string, string | undefined>,
-  discardedTabIds: Set<string>
+  discardedTabIds: Set<string>,
+  locale: Locale = 'ja'
 ): { tabs: MapTab[]; activeTabId: string; reloadFromDiskIds: Set<string> } {
   const reloadFromDiskIds = new Set<string>();
   const nextTabs: MapTab[] = [];
@@ -191,7 +196,7 @@ export function prepareTabsForAppClose(
 
   if (nextTabs.length === 0) {
     return {
-      tabs: [createDefaultTab()],
+      tabs: [createDefaultTab(locale)],
       activeTabId: 'tab_default',
       reloadFromDiskIds: new Set<string>(),
     };

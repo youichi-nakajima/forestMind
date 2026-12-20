@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/types';
 import {
   MAX_CUSTOM_TEMPLATES,
   MAX_TEMPLATE_USAGE_ENTRIES,
@@ -120,7 +121,10 @@ export function removeCustomTemplateFromList(
   return sanitizeCustomTemplates(list).filter(item => item.id !== targetId);
 }
 
-export function customRecordToMapTemplate(record: CustomTemplateRecord): MapTemplate {
+export function customRecordToMapTemplate(
+  record: CustomTemplateRecord,
+  locale: Locale = 'ja'
+): MapTemplate {
   const resolved = resolveTemplateGroupInput({
     category: record.category,
     group: record.group,
@@ -128,7 +132,11 @@ export function customRecordToMapTemplate(record: CustomTemplateRecord): MapTemp
   return {
     id: record.id,
     name: record.name,
-    description: record.description || 'マイテンプレートとして保存されたマップです。',
+    description:
+      record.description ||
+      (locale === 'en'
+        ? 'Saved as a custom template.'
+        : 'マイテンプレートとして保存されたマップです。'),
     category: resolved.category,
     ...(resolved.group ? { group: resolved.group } : {}),
     icon: record.icon || '⭐',

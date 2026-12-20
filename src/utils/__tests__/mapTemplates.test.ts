@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BUILTIN_TEMPLATES } from '../../data/builtinTemplates';
+import {
+  BUILTIN_TEMPLATES,
+  BUILTIN_TEMPLATES_EN,
+  BUILTIN_TEMPLATES_JA,
+  getBuiltinTemplates,
+} from '../../data/builtinTemplates';
+import { getInitialFreeMindMap } from '../../data/defaultMap';
 import { serializeFreeMindXml } from '../../parser/freemindSerializer';
 import type { FreeMindMap, FreeMindNode } from '../../types/freemind';
 import type { CustomTemplateRecord, MapTemplate } from '../../types/template';
@@ -375,5 +381,69 @@ describe('mapTemplates & templateStorage', () => {
     expect(Object.keys(trimmed)).toHaveLength(200);
     expect(trimmed.tpl_250).toBe(250);
     expect(trimmed.tpl_1).toBeUndefined();
+  });
+
+  it('keeps JA and EN built-in templates in parity, expands English weekday, and provides English default map', () => {
+    expect(getBuiltinTemplates('ja')).toBe(BUILTIN_TEMPLATES_JA);
+    expect(getBuiltinTemplates('en')).toBe(BUILTIN_TEMPLATES_EN);
+    expect(BUILTIN_TEMPLATES_EN).toHaveLength(BUILTIN_TEMPLATES_JA.length);
+
+    const jpRe = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/;
+
+    for (let i = 0; i < BUILTIN_TEMPLATES_JA.length; i++) {
+      const ja = BUILTIN_TEMPLATES_JA[i];
+      const en = BUILTIN_TEMPLATES_EN[i];
+      expect(en.id).toBe(ja.id);
+      expect(en.category).toBe(ja.category);
+      expect(en.icon).toBe(ja.icon);
+      expect(en.isBuiltin).toBe(true);
+      expect(jpRe.test(en.name)).toBe(false);
+      expect(jpRe.test(en.description)).toBe(false);
+      expect(jpRe.test(en.defaultTitle || '')).toBe(false);
+    }
+
+    // Verify English templates use English Status/Priority attributes
+    const wbsEn = BUILTIN_TEMPLATES_EN.find(t => t.id === 'builtin_project_wbs')!;
+    const attrs: Array<{ name: string; value: string }> = [];
+    const walk = (node: FreeMindNode) => {
+      attrs.push(...node.attributes);
+      node.children.forEach(walk);
+    };
+    walk(wbsEn.map!.root);
+    expect(attrs.some(a => a.name === 'Status' && a.value === 'Todo')).toBe(true);
+    expect(attrs.some(a => a.name === 'Priority' && a.value === 'High')).toBe(true);
+    expect(attrs.some(a => jpRe.test(a.name) || jpRe.test(a.value))).toBe(false);
+
+    // 2026-12-20 is Sunday
+    const sunday = new Date(2026, 11, 20, 9, 30);
+    expect(expandTemplatePlaceholders('{{date}} ({{weekday}})', { now: sunday, locale: 'en' })).toBe(
+      '2026-12-20 (Sun)'
+    );
+    expect(expandTemplatePlaceholders('{{date}} ({{weekday}})', { now: sunday, locale: 'ja' })).toBe(
+      '2026-12-20 (日)'
+    );
+
+    // Preset category label lookup works in both English and Japanese
+    expect(resolveTemplateGroupInput({ group: 'Project' })).toEqual({
+      category: 'project',
+      group: undefined,
+    });
+    expect(resolveTemplateGroupInput({ group: 'Meeting' })).toEqual({
+      category: 'meeting',
+      group: undefined,
+    });
+
+    // English default welcome map has 5 branches and no Japanese text
+    const defaultEn = getInitialFreeMindMap('en');
+    expect(defaultEn.root.children).toHaveLength(5);
+    expect(jpRe.test(defaultEn.root.noteHtml || '')).toBe(false);
+    const defaultTexts: string[] = [];
+    const collect = (node: FreeMindNode) => {
+      defaultTexts.push(node.text);
+      if (node.noteHtml) defaultTexts.push(node.noteHtml);
+      node.children.forEach(collect);
+    };
+    collect(defaultEn.root);
+    expect(defaultTexts.some(txt => jpRe.test(txt))).toBe(false);
   });
 });

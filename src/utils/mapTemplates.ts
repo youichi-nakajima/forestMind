@@ -1,8 +1,9 @@
+import type { Locale } from '../i18n/types';
 import { parseFreeMindXml } from '../parser/freemindParser';
 import type { FreeMindMap, FreeMindNode } from '../types/freemind';
 import {
   PRESET_TEMPLATE_CATEGORIES,
-  TEMPLATE_CATEGORY_LABELS,
+  TEMPLATE_CATEGORY_LABELS_BY_LOCALE,
   TEMPLATE_METADATA_HOOK_NAME,
   type MapTemplate,
   type PresetTemplateCategory,
@@ -18,6 +19,7 @@ import { normalizeWorkspacePathKey } from './workspaceStorage';
 export interface TemplatePlaceholderContext {
   now?: Date;
   title?: string;
+  locale?: Locale;
 }
 
 export interface TemplatePreviewBranch {
@@ -34,6 +36,7 @@ export interface TemplatePreviewSummary {
 }
 
 const WEEKDAYS_JA = ['日', '月', '火', '水', '木', '金', '土'] as const;
+const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 const PLACEHOLDER_DETECT_RE =
   /\{\{\s*(date|datetime|time|year|month|day|weekday|title)\s*\}\}/i;
 
@@ -41,7 +44,10 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-export function formatTemplateDateParts(now: Date): {
+export function formatTemplateDateParts(
+  now: Date,
+  locale: Locale = 'ja'
+): {
   date: string;
   time: string;
   datetime: string;
@@ -58,7 +64,8 @@ export function formatTemplateDateParts(now: Date): {
   const date = `${year}-${month}-${day}`;
   const time = `${hours}:${minutes}`;
   const datetime = `${date} ${time}`;
-  const weekday = WEEKDAYS_JA[now.getDay()] ?? '';
+  const weekdays = locale === 'en' ? WEEKDAYS_EN : WEEKDAYS_JA;
+  const weekday = weekdays[now.getDay()] ?? '';
   return { date, time, datetime, year, month, day, weekday };
 }
 
@@ -68,7 +75,7 @@ export function expandTemplatePlaceholders(
 ): string {
   if (!input) return input;
   const now = context.now ?? new Date();
-  const parts = formatTemplateDateParts(now);
+  const parts = formatTemplateDateParts(now, context.locale ?? 'ja');
   const title = context.title ?? '';
 
   return input
@@ -117,7 +124,7 @@ function stripTemplateMetadataHooks(node: FreeMindNode) {
 
 export function instantiateTemplateMap(
   template: MapTemplate,
-  options: { titleOverride?: string; now?: Date } = {}
+  options: { titleOverride?: string; now?: Date; locale?: Locale } = {}
 ): FreeMindMap {
   const baseMap = resolveTemplateMap(template);
   const now = options.now ?? new Date();
@@ -130,7 +137,11 @@ export function instantiateTemplateMap(
     Boolean(baseMap.root.htmlContent && /\{\{\s*title\s*\}\}/i.test(baseMap.root.htmlContent));
 
   const { node: remappedRoot } = remapSubtreeIds(baseMap.root);
-  const context: TemplatePlaceholderContext = { now, title: resolvedTitle };
+  const context: TemplatePlaceholderContext = {
+    now,
+    title: resolvedTitle,
+    locale: options.locale ?? 'ja',
+  };
 
   let visitIndex = 0;
   function transformNode(node: FreeMindNode) {
@@ -176,21 +187,23 @@ export function instantiateTemplateMap(
 
 export function summarizeTemplatePreview(
   template: MapTemplate,
-  now: Date = new Date()
+  now: Date = new Date(),
+  locale: Locale = 'ja'
 ): TemplatePreviewSummary {
   try {
     const map = resolveTemplateMap(template);
     const hasPlaceholders = hasTemplatePlaceholders(map);
     const defaultTitle = template.defaultTitle || template.name;
-    const context: TemplatePlaceholderContext = { now, title: defaultTitle };
+    const untitled = locale === 'en' ? '(Untitled)' : '(無題)';
+    const context: TemplatePlaceholderContext = { now, title: defaultTitle, locale };
 
     const rawRootText = getNodePlainText(map.root) || template.name;
     const rootText = expandTemplatePlaceholders(rawRootText, context);
     const branches: TemplatePreviewBranch[] = map.root.children.slice(0, 6).map(branch => ({
-      text: expandTemplatePlaceholders(getNodePlainText(branch) || '(無題)', context),
+      text: expandTemplatePlaceholders(getNodePlainText(branch) || untitled, context),
       children: branch.children
         .slice(0, 3)
-        .map(grand => expandTemplatePlaceholders(getNodePlainText(grand) || '(無題)', context)),
+        .map(grand => expandTemplatePlaceholders(getNodePlainText(grand) || untitled, context)),
     }));
 
     return {
@@ -251,8 +264,13 @@ export function resolveTemplateGroupInput(input: {
   if (trimmedGroup) {
     const lowerGroup = trimmedGroup.toLowerCase();
     for (const preset of PRESET_TEMPLATE_CATEGORIES) {
-      const label = TEMPLATE_CATEGORY_LABELS[preset];
-      if (preset === lowerGroup || label === trimmedGroup) {
+      const jaLabel = TEMPLATE_CATEGORY_LABELS_BY_LOCALE.ja[preset];
+      const enLabel = TEMPLATE_CATEGORY_LABELS_BY_LOCALE.en[preset];
+      if (
+        preset === lowerGroup ||
+        jaLabel === trimmedGroup ||
+        enLabel.toLowerCase() === lowerGroup
+      ) {
         return { category: preset, group: undefined };
       }
     }
@@ -336,7 +354,8 @@ export function scannedFileToForestTemplate(
     xmlContent: string;
     modifiedTimeMs?: number;
   },
-  forestFolder: Pick<ForestFolderEntry, 'folderPath' | 'name'>
+  forestFolder: Pick<ForestFolderEntry, 'folderPath' | 'name'>,
+  locale: Locale = 'ja'
 ): MapTemplate | null {
   try {
     const parsed = parseFreeMindXml(file.xmlContent);
@@ -346,7 +365,10 @@ export function scannedFileToForestTemplate(
       file.relativePath && file.relativePath !== '.'
         ? `[${file.relativePath}] `
         : '';
-    const fallbackDesc = `${forestFolder.name}/_templates のテンプレート (.mm)`;
+    const fallbackDesc =
+      locale === 'en'
+        ? `${forestFolder.name}/_templates template (.mm)`
+        : `${forestFolder.name}/_templates のテンプレート (.mm)`;
 
     return {
       id: `forest_tpl:${normalizeWorkspacePathKey(file.filePath)}`,

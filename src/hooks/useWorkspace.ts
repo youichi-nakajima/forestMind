@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { translate, type Locale } from '../i18n';
 import { parseScannedRawFiles } from '../services/freeMindSearchEngine';
 import type { FreeMindMap } from '../types/freemind';
 import type {
@@ -25,7 +26,7 @@ export interface ScanForestFolderResult {
   error?: string;
 }
 
-export function useWorkspace() {
+export function useWorkspace(locale: Locale = 'ja') {
   const [workspace, setWorkspace] = useState<WorkspaceState>(() =>
     typeof window !== 'undefined' && window.electronAPI
       ? EMPTY_WORKSPACE_STATE
@@ -215,7 +216,7 @@ export function useWorkspace() {
       if (!apiScan) {
         return {
           ok: false,
-          error: 'フォルダ再スキャンはデスクトップ版で利用できます。',
+          error: translate(locale, 'workspace.rescanDesktopOnly'),
         };
       }
       if (!options?.silent) {
@@ -247,7 +248,7 @@ export function useWorkspace() {
         }
       }
     },
-    []
+    [locale]
   );
 
   const clearActiveForestFolder = useCallback(() => {

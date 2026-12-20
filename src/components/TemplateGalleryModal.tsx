@@ -13,8 +13,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useI18n } from '../i18n/context';
 import {
-  TEMPLATE_CATEGORY_LABELS,
+  getTemplateCategoryLabel,
   type MapTemplate,
   type TemplateCategory,
   type TemplateUsageMap,
@@ -77,6 +78,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   onOpenSaveTemplate,
   onClose,
 }) => {
+  const { t, locale } = useI18n();
   const [selectedFilter, setSelectedFilter] = useState<FilterKey>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
@@ -94,10 +96,10 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     const map = new Map<string, TemplatePreviewSummary>();
     const now = new Date();
     for (const tpl of availableTemplates) {
-      map.set(tpl.id, summarizeTemplatePreview(tpl, now));
+      map.set(tpl.id, summarizeTemplatePreview(tpl, now, locale));
     }
     return map;
-  }, [availableTemplates]);
+  }, [availableTemplates, locale]);
 
   const customGroups = useMemo(
     () => extractCustomGroupNames(availableTemplates),
@@ -133,7 +135,10 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
       if (cat === 'all' || cat === 'custom' || count > 0) {
         tabs.push({
           key: cat,
-          label: cat === 'all' ? 'すべて' : TEMPLATE_CATEGORY_LABELS[cat],
+          label:
+            cat === 'all'
+              ? t('templateGallery.categoryAll')
+              : getTemplateCategoryLabel(cat, locale),
           count,
         });
       }
@@ -149,7 +154,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
       }
     }
     return tabs;
-  }, [availableTemplates, customGroups]);
+  }, [availableTemplates, customGroups, locale, t]);
 
   const filteredTemplates = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -273,9 +278,9 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     const defaultRaw =
       selectedTemplate.map?.root.text || selectedPreview.rootText || '{{title}}';
     if (/\{\{\s*title\s*\}\}/i.test(defaultRaw)) {
-      return expandTemplatePlaceholders(defaultRaw, { now, title: trimmed });
+      return expandTemplatePlaceholders(defaultRaw, { now, title: trimmed, locale });
     }
-    return expandTemplatePlaceholders(trimmed, { now, title: trimmed });
+    return expandTemplatePlaceholders(trimmed, { now, title: trimmed, locale });
   })();
 
   const handleConfirm = () => {
@@ -306,15 +311,15 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             <LayoutTemplate size={19} className="modal-icon" />
             <h3 id="template-gallery-title">
               {mode === 'insert-branch'
-                ? 'テンプレートから枝を差し込む'
-                : '新しいマインドマップを作成'}
+                ? t('templateGallery.titleInsert')
+                : t('templateGallery.titleNew')}
             </h3>
           </div>
           <button
             type="button"
             className="panel-close-btn"
-            aria-label="閉じる"
-            title="閉じる"
+            aria-label={t('common.close')}
+            title={t('common.close')}
             onClick={onClose}
           >
             <X size={16} />
@@ -322,7 +327,11 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
         </div>
 
         <div className="template-filter-bar">
-          <div className="template-category-tabs" role="tablist" aria-label="テンプレートカテゴリ">
+          <div
+            className="template-category-tabs"
+            role="tablist"
+            aria-label={t('templateGallery.categoryTabsAria')}
+          >
             {filterTabs.map(tab => (
               <button
                 key={tab.key}
@@ -345,7 +354,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             <input
               type="text"
               className="template-search-input"
-              placeholder="テンプレートを検索..."
+              placeholder={t('templateGallery.searchPlaceholder')}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
             />
@@ -353,7 +362,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               <button
                 type="button"
                 className="template-search-clear"
-                aria-label="検索をクリア"
+                aria-label={t('templateGallery.searchClearAria')}
                 onClick={() => setSearchQuery('')}
               >
                 <X size={12} />
@@ -366,11 +375,13 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           <div className="template-forest-bar">
             <div className="template-forest-bar-left">
               <Folder size={13} className="template-forest-icon" />
-              <span className="template-forest-label">同期フォルダ:</span>
+              <span className="template-forest-label">
+                {t('templateGallery.syncFolderLabel')}
+              </span>
               {forestFolders.length > 1 && onSelectForestFolder ? (
                 <select
                   className="template-forest-select"
-                  aria-label="テンプレートを読み込む森フォルダ"
+                  aria-label={t('templateGallery.syncFolderAria')}
                   value={activeForestEntry?.folderPath || ''}
                   onChange={e => onSelectForestFolder(e.target.value)}
                 >
@@ -390,7 +401,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               <button
                 type="button"
                 className="template-refresh-btn"
-                title="_templates フォルダを再読み込み"
+                title={t('templateGallery.reloadTitle')}
                 disabled={isLoadingFolderTemplates}
                 onClick={onRefreshFolderTemplates}
               >
@@ -398,27 +409,33 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   size={12}
                   className={isLoadingFolderTemplates ? 'spin' : undefined}
                 />
-                <span>再読み込み</span>
+                <span>{t('templateGallery.reload')}</span>
               </button>
             )}
           </div>
         )}
 
         <div className="modal-body template-gallery-layout">
-          <div className="template-card-list" role="listbox" aria-label="テンプレート一覧">
+          <div
+            className="template-card-list"
+            role="listbox"
+            aria-label={t('templateGallery.listAria')}
+          >
             {filteredTemplates.length === 0 ? (
               <div className="template-empty-state">
                 {selectedFilter === 'custom' && myTemplateCount === 0 ? (
                   <>
-                    <p>マイテンプレートはまだ保存されていません。</p>
+                    <p>{t('templateGallery.emptyCustomTitle')}</p>
                     <p className="template-empty-sub">
                       {forestFolders.length > 0
-                        ? `ツールバーの「保存 ▾」またはノード右クリックメニューから「${activeForestEntry?.name}/_templates」に .mm ファイルとして同期保存できます。`
-                        : 'ツールバーの「保存 ▾」またはノード右クリックメニューから、作成したマップやブランチを登録できます。'}
+                        ? t('templateGallery.emptyCustomFolderSub', {
+                            folder: activeForestEntry?.name || '',
+                          })
+                        : t('templateGallery.emptyCustomLocalSub')}
                     </p>
                   </>
                 ) : (
-                  <p>条件に一致するテンプレートが見つかりませんでした。</p>
+                  <p>{t('templateGallery.emptyFiltered')}</p>
                 )}
               </div>
             ) : (
@@ -430,7 +447,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   !tpl.isBuiltin
                     ? tpl.group ||
                       (tpl.category !== 'custom'
-                        ? TEMPLATE_CATEGORY_LABELS[tpl.category]
+                        ? getTemplateCategoryLabel(tpl.category, locale)
                         : undefined)
                     : undefined;
                 const hasRecentUsage = Boolean(templateUsage[tpl.id]);
@@ -491,9 +508,12 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         <strong>{tpl.name}</strong>
                         <div className="template-card-badges">
                           {hasRecentUsage && (
-                            <span className="template-badge recent" title="直近使用したテンプレート">
+                            <span
+                              className="template-badge recent"
+                              title={t('templateGallery.recentBadgeTitle')}
+                            >
                               <Clock size={10} />
-                              <span>最近使用</span>
+                              <span>{t('templateGallery.recentBadge')}</span>
                             </span>
                           )}
                           <span
@@ -502,10 +522,10 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                             }`}
                           >
                             {tpl.isBuiltin
-                              ? TEMPLATE_CATEGORY_LABELS[tpl.category]
+                              ? getTemplateCategoryLabel(tpl.category, locale)
                               : isForestFile
-                                ? `${tpl.forestFolderName || '森'}/_templates`
-                                : 'マイ (ローカル)'}
+                                ? `${tpl.forestFolderName || t('templateGallery.forestFallbackName')}/_templates`
+                                : t('templateGallery.localBadge')}
                           </span>
                           {customGroupLabel && (
                             <span className="template-badge group">
@@ -515,16 +535,16 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                           )}
                           {preview && (
                             <span className="template-badge nodes">
-                              {preview.nodeCount} ノード
+                              {t('templateGallery.nodeCountBadge', { count: preview.nodeCount })}
                             </span>
                           )}
                           {preview?.hasPlaceholders && (
                             <span
                               className="template-badge placeholder"
-                              title="作成時に日付・タイトル等を自動展開します"
+                              title={t('templateGallery.autoExpandTitle')}
                             >
                               <Calendar size={10} />
-                              <span>自動展開</span>
+                              <span>{t('templateGallery.autoExpand')}</span>
                             </span>
                           )}
                         </div>
@@ -535,8 +555,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                             <button
                               type="button"
                               className="template-edit-btn"
-                              title="テンプレートの .mm ファイルを開いて編集"
-                              aria-label={`${tpl.name} を編集`}
+                              title={t('templateGallery.editTitle')}
+                              aria-label={t('templateGallery.editAria', { name: tpl.name })}
                               onClick={e => {
                                 e.stopPropagation();
                                 onEditTemplateFile(tpl);
@@ -551,15 +571,17 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                               className="template-delete-btn"
                               title={
                                 isForestFile
-                                  ? 'テンプレート .mm ファイルをゴミ箱へ移動'
-                                  : 'このマイテンプレートを削除'
+                                  ? t('templateGallery.deleteFolderTitle')
+                                  : t('templateGallery.deleteLocalTitle')
                               }
-                              aria-label={`${tpl.name} を削除`}
+                              aria-label={t('templateGallery.deleteAria', { name: tpl.name })}
                               onClick={e => {
                                 e.stopPropagation();
                                 const confirmMsg = isForestFile
-                                  ? `テンプレート「${tpl.fileName || `${tpl.name}.mm`}」を OS のゴミ箱へ移動しますか？`
-                                  : `マイテンプレート「${tpl.name}」を削除しますか？`;
+                                  ? t('templateGallery.confirmDeleteFolder', {
+                                      name: tpl.fileName || `${tpl.name}.mm`,
+                                    })
+                                  : t('templateGallery.confirmDeleteLocal', { name: tpl.name });
                                 if (window.confirm(confirmMsg)) {
                                   onDeleteCustomTemplate(tpl.id);
                                 }
@@ -595,15 +617,19 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
 
                 {mode === 'insert-branch' && (
                   <div className="branch-summary-card template-target-card">
-                    <div className="branch-summary-label">差し込み先の親ノード</div>
+                    <div className="branch-summary-label">
+                      {t('templateGallery.targetParentLabel')}
+                    </div>
                     <div className="branch-summary-title">
-                      {targetNodeText || '(選択ノード)'}
+                      {targetNodeText || t('templateGallery.targetFallback')}
                     </div>
                   </div>
                 )}
 
                 <div className="template-preview-tree-box">
-                  <div className="template-preview-section-label">構成プレビュー</div>
+                  <div className="template-preview-section-label">
+                    {t('templateGallery.previewHeading')}
+                  </div>
                   <div className="template-preview-root">
                     <GitBranch size={13} />
                     <span>
@@ -614,7 +640,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   </div>
                   {selectedPreview.branches.length === 0 ? (
                     <p className="template-preview-empty-children">
-                      子ノードなし（シンプルなルートから開始）
+                      {t('templateGallery.previewNoChildren')}
                     </p>
                   ) : (
                     <ul className="template-preview-branches">
@@ -637,7 +663,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 {mode === 'new-map' ? (
                   <div className="template-option-box">
                     <label htmlFor="template-title-override" className="template-option-label">
-                      マップタイトル（任意）
+                      {t('templateGallery.titleOverrideLabel')}
                     </label>
                     <input
                       id="template-title-override"
@@ -656,7 +682,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       }}
                     />
                     <div className="template-title-preview">
-                      適用後ルート名: <strong>{computedTitlePreview}</strong>
+                      {t('templateGallery.titlePreviewLabel')} <strong>{computedTitlePreview}</strong>
                     </div>
                   </div>
                 ) : (
@@ -667,11 +693,11 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         checked={includeRoot}
                         onChange={e => setIncludeRoot(e.target.checked)}
                       />
-                      <span>テンプレートのルートノードを含めて子ブランチにする</span>
+                      <span>{t('templateGallery.includeRootLabel')}</span>
                     </label>
                     {cannotInsertWithoutRoot && (
                       <p className="template-option-warn">
-                        このテンプレートには子ノードがないため、ルートを含めて差し込んでください。
+                        {t('templateGallery.includeRootWarn')}
                       </p>
                     )}
                   </div>
@@ -679,7 +705,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               </>
             ) : (
               <div className="template-preview-empty">
-                左側からテンプレートを選択してください。
+                {t('templateGallery.previewEmpty')}
               </div>
             )}
           </aside>
@@ -694,13 +720,13 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 onClick={onOpenSaveTemplate}
               >
                 <BookmarkPlus size={14} />
-                <span>現在のマップをテンプレート保存…</span>
+                <span>{t('templateGallery.saveCurrentBtn')}</span>
               </button>
             )}
           </div>
           <div className="template-footer-right">
             <button type="button" className="toolbar-btn secondary" onClick={onClose}>
-              キャンセル
+              {t('common.cancel')}
             </button>
             <button
               type="button"
@@ -711,8 +737,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               <LayoutTemplate size={14} />
               <span>
                 {mode === 'insert-branch'
-                  ? 'ここへ枝を差し込む'
-                  : 'このテンプレートで作成'}
+                  ? t('templateGallery.confirmInsert')
+                  : t('templateGallery.confirmCreate')}
               </span>
             </button>
           </div>

@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { translate, type Locale } from '../i18n';
 import { FreeMindMap, FreeMindNode, NodePosition } from '../types/freemind';
 import { generateNodeId, parseFreeMindXml } from '../parser/freemindParser';
 import { serializeFreeMindXml } from '../parser/freemindSerializer';
@@ -70,8 +71,8 @@ function parseFileContentToMap(
   return { map: parsed, fallbackTitle: parsed.root.text || baseName };
 }
 
-export function useMindMap() {
-  const [initialLoad] = useState(() => loadTabsFromStorage());
+export function useMindMap(locale: Locale = 'ja') {
+  const [initialLoad] = useState(() => loadTabsFromStorage(locale));
   const [tabs, setTabs] = useState<MapTab[]>(initialLoad.tabs);
 
   const [activeTabId, setActiveTabId] = useState<string>(() => {
@@ -206,7 +207,7 @@ export function useMindMap() {
         version: '1.0.1',
         root: {
           id: generateNodeId(),
-          text: title || '新規マインドマップ',
+          text: title || translate(locale, 'mindMap.newMindMap'),
           style: 'bubble',
           font: { size: 16, bold: true },
           icons: [],
@@ -225,7 +226,7 @@ export function useMindMap() {
 
       const newTab: MapTab = {
         id: newId,
-        title: newMap.root.text || title || '新規マップ',
+        title: newMap.root.text || title || translate(locale, 'mindMap.newMap'),
         filePath,
         map: newMap,
         past: [],
@@ -242,7 +243,7 @@ export function useMindMap() {
       setEditingNodeIdRaw(null);
       return newId;
     },
-    []
+    [locale]
   );
 
   const setTabFilePath = useCallback((tabId: string, filePath: string) => {
@@ -367,7 +368,7 @@ export function useMindMap() {
       return;
     }
     if (tabs.length <= 1) {
-      alert('最後のタブは閉じることができません。');
+      alert(translate(locale, 'mindMap.lastTabAlert'));
       return;
     }
     const remaining = tabs.filter(t => t.id !== tabId);
@@ -376,7 +377,7 @@ export function useMindMap() {
     if (activeTabId === tabId) {
       setActiveTabId(remaining[0]?.id || '');
     }
-  }, [tabs, activeTabId]);
+  }, [tabs, activeTabId, locale]);
 
   const removeTabsByFilePath = useCallback((filePath: string): string[] => {
     const targetKey = filePath.replace(/\\/g, '/').toLowerCase();
@@ -400,12 +401,12 @@ export function useMindMap() {
       const freshId = `tab_${Date.now()}_${++tabIdCounter}`;
       const freshTab: MapTab = {
         id: freshId,
-        title: '新規マインドマップ',
+        title: translate(locale, 'mindMap.newMindMap'),
         map: {
           version: '1.0.1',
           root: {
             id: generateNodeId(),
-            text: '新規マインドマップ',
+            text: translate(locale, 'mindMap.newMindMap'),
             style: 'bubble',
             font: { size: 16, bold: true },
             icons: [],
@@ -432,7 +433,7 @@ export function useMindMap() {
       setActiveTabId(remaining[0].id);
     }
     return removedIds;
-  }, []);
+  }, [locale]);
 
   const togglePinTab = useCallback((tabId: string) => {
     setTabs(prev => toggleTabPinnedInList(prev, tabId));
@@ -572,7 +573,7 @@ export function useMindMap() {
 
         const newNode: FreeMindNode = {
           id: newId,
-          text: '新規ノード',
+          text: translate(locale, 'mindMap.newNode'),
           position: childPosition,
           style: 'fork',
           icons: [],
@@ -592,7 +593,7 @@ export function useMindMap() {
       setSelectedNodeId(newId);
       setEditingNodeIdRaw(newId);
     },
-    [activeTabId, updateTree, setSelectedNodeId]
+    [activeTabId, updateTree, setSelectedNodeId, locale]
   );
 
   const addSiblingNode = useCallback(
@@ -626,7 +627,7 @@ export function useMindMap() {
         const targetNode = parent.children[targetIndex];
         const newNode: FreeMindNode = {
           id: newId,
-          text: '新規ノード',
+          text: translate(locale, 'mindMap.newNode'),
           position: targetNode.position,
           style: targetNode.style || 'fork',
           icons: [],
@@ -645,7 +646,7 @@ export function useMindMap() {
       setSelectedNodeId(newId);
       setEditingNodeIdRaw(newId);
     },
-    [activeTabId, map.root.id, addChildNode, updateTree, setSelectedNodeId]
+    [activeTabId, map.root.id, addChildNode, updateTree, setSelectedNodeId, locale]
   );
 
   const deleteNodes = useCallback(
@@ -1220,10 +1221,10 @@ export function useMindMap() {
         }
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err);
-        alert('FreeMind XMLの読み込みに失敗しました:\n' + message);
+        alert(translate(locale, 'mindMap.xmlLoadFailed', { error: message }));
       }
     },
-    [createNewTab, pushHistory, setSelectedNodeId]
+    [createNewTab, pushHistory, setSelectedNodeId, locale]
   );
 
   const exportXml = useCallback(() => {
@@ -1243,7 +1244,7 @@ export function useMindMap() {
       const lines = markdownText.split(/\r?\n/).filter(line => line.trim() !== '');
       if (lines.length === 0) return;
 
-      let rootTitle = '新規マインドマップ';
+      let rootTitle = translate(locale, 'mindMap.newMindMap');
       const rootChildren: FreeMindNode[] = [];
       const stack: { node: FreeMindNode; indent: number }[] = [];
 
@@ -1327,7 +1328,7 @@ export function useMindMap() {
         setSelectedNodeId(newMap.root.id);
       }
     },
-    [createNewTab, pushHistory, setSelectedNodeId]
+    [createNewTab, pushHistory, setSelectedNodeId, locale]
   );
 
   const exportMarkdown = useCallback(() => {
@@ -1413,7 +1414,7 @@ export function useMindMap() {
       const newId = `tab_${Date.now()}_${++tabIdCounter}`;
       const newTab: MapTab = {
         id: newId,
-        title: preparedMap.root.text || title || '新規マップ',
+        title: preparedMap.root.text || title || translate(locale, 'mindMap.newMap'),
         filePath,
         map: preparedMap,
         past: [],
@@ -1425,7 +1426,7 @@ export function useMindMap() {
       setTabs(prev => [...prev, newTab]);
       setActiveTabId(newId);
     },
-    [revealAndSelectNode]
+    [revealAndSelectNode, locale]
   );
 
   const handleNextSearch = useCallback(() => {

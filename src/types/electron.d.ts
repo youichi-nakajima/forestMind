@@ -50,6 +50,13 @@ export interface ElectronAppInfo {
   arch: string;
 }
 
+export type ElectronLanguageSetting = 'auto' | 'ja' | 'en';
+
+export interface ElectronLanguageSettingPayload {
+  setting: ElectronLanguageSetting;
+  systemLocale: string;
+}
+
 export interface ElectronScannedMmFile {
   filePath: string;
   fileName: string;
@@ -164,6 +171,8 @@ export type ElectronGraphContextScanResult =
 export interface ElectronAPI {
   isElectron: boolean;
   getAppInfo?: () => Promise<ElectronAppInfo>;
+  getLanguageSetting?: () => Promise<ElectronLanguageSettingPayload>;
+  setLanguageSetting?: (setting: ElectronLanguageSetting) => Promise<ElectronLanguageSettingPayload>;
   getInitialFile: () => Promise<ElectronFilePayload | null>;
   onOpenFile: (callback: (payload: ElectronFilePayload) => void) => () => void;
   openMmFile: () => Promise<ElectronFilePayload | null>;

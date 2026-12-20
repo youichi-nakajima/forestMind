@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { GitFork, Link2, Save, Layers, X } from 'lucide-react';
+import { useI18n } from '../i18n/context';
 import type { FreeMindNode } from '../types/freemind';
 import { countSubtreeNodes } from '../utils/branchOperations';
 import { getNodePlainText } from '../utils/treeUtils';
@@ -24,6 +25,7 @@ export const BranchSplitModal: React.FC<BranchSplitModalProps> = ({
   onConfirmSplit,
   onClose,
 }) => {
+  const { t } = useI18n();
   const [collapseToLinkNode, setCollapseToLinkNode] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -49,7 +51,7 @@ export const BranchSplitModal: React.FC<BranchSplitModalProps> = ({
 
   if (!isOpen || !branchNode) return null;
 
-  const branchTitle = getNodePlainText(branchNode) || '(無題ノード)';
+  const branchTitle = getNodePlainText(branchNode) || t('common.untitledNode');
   const totalNodes = countSubtreeNodes(branchNode);
 
   const handleRun = async (saveToDisk: boolean) => {
@@ -74,13 +76,13 @@ export const BranchSplitModal: React.FC<BranchSplitModalProps> = ({
         <div className="modal-header">
           <div className="modal-title-group">
             <GitFork size={19} className="modal-icon" />
-            <h3 id="branch-split-title">ブランチを別マップへ株分け</h3>
+            <h3 id="branch-split-title">{t('branchSplit.title')}</h3>
           </div>
           <button
             type="button"
             className="panel-close-btn"
-            aria-label="閉じる"
-            title="閉じる"
+            aria-label={t('common.close')}
+            title={t('common.close')}
             disabled={isSubmitting}
             onClick={onClose}
           >
@@ -90,10 +92,14 @@ export const BranchSplitModal: React.FC<BranchSplitModalProps> = ({
 
         <div className="modal-body branch-modal-body">
           <div className="branch-summary-card">
-            <div className="branch-summary-label">株分け対象のブランチ</div>
+            <div className="branch-summary-label">{t('branchSplit.summaryLabel')}</div>
             <div className="branch-summary-title">{branchTitle}</div>
             <div className="branch-summary-meta">
-              合計 <strong>{totalNodes}</strong> ノード（直下の子ノード {branchNode.children.length} 件）
+              {t('branchSplit.summaryMetaPrefix')}
+              <strong>{totalNodes}</strong>
+              {t('branchSplit.summaryMetaMid')}
+              {branchNode.children.length}
+              {t('branchSplit.summaryMetaSuffix')}
             </div>
           </div>
 
@@ -106,8 +112,8 @@ export const BranchSplitModal: React.FC<BranchSplitModalProps> = ({
                 onChange={() => setCollapseToLinkNode(true)}
               />
               <div>
-                <strong>元ノードの子要素を整理し、リンクノードに置き換える（推奨）</strong>
-                <p>元マップはすっきり保ち、このノードをクリックして新しいマップへ移動できます。</p>
+                <strong>{t('branchSplit.collapseTitle')}</strong>
+                <p>{t('branchSplit.collapseDesc')}</p>
               </div>
             </label>
 
@@ -119,8 +125,8 @@ export const BranchSplitModal: React.FC<BranchSplitModalProps> = ({
                 onChange={() => setCollapseToLinkNode(false)}
               />
               <div>
-                <strong>元ノードの子要素も残したままリンクを追加する</strong>
-                <p>元マップ側に既存のサブツリーを残しつつ、別マップへの複製とリンクを作成します。</p>
+                <strong>{t('branchSplit.keepTitle')}</strong>
+                <p>{t('branchSplit.keepDesc')}</p>
               </div>
             </label>
           </div>
@@ -130,9 +136,9 @@ export const BranchSplitModal: React.FC<BranchSplitModalProps> = ({
             <span>
               {isElectron
                 ? hasSourceFilePath
-                  ? '.mm として保存すると、元マップ側に相対パス LINK（FreeMind 1.0.1 標準互換）が自動設定されます。'
-                  : '.mm として保存すると、元マップ側に保存先パスへの LINK が自動設定されます。'
-                : '新しいタブとして独立マップを作成し、元ノードへ forest:// リンクを自動設定します。'}
+                  ? t('branchSplit.noteElectronRel')
+                  : t('branchSplit.noteElectronAbs')
+                : t('branchSplit.noteWeb')}
             </span>
           </div>
         </div>
@@ -144,7 +150,7 @@ export const BranchSplitModal: React.FC<BranchSplitModalProps> = ({
             disabled={isSubmitting}
             onClick={onClose}
           >
-            キャンセル
+            {t('common.cancel')}
           </button>
 
           {isElectron ? (
@@ -156,7 +162,7 @@ export const BranchSplitModal: React.FC<BranchSplitModalProps> = ({
                 onClick={() => void handleRun(false)}
               >
                 <Layers size={14} />
-                <span>保存せず新規タブへ株分け</span>
+                <span>{t('branchSplit.splitToTab')}</span>
               </button>
               <button
                 type="button"
@@ -165,7 +171,7 @@ export const BranchSplitModal: React.FC<BranchSplitModalProps> = ({
                 onClick={() => void handleRun(true)}
               >
                 <Save size={14} />
-                <span>保存先を選んで株分け (.mm)</span>
+                <span>{t('branchSplit.splitToFile')}</span>
               </button>
             </>
           ) : (
@@ -176,7 +182,7 @@ export const BranchSplitModal: React.FC<BranchSplitModalProps> = ({
               onClick={() => void handleRun(false)}
             >
               <GitFork size={14} />
-              <span>新しいタブへ株分け</span>
+              <span>{t('branchSplit.splitToNewTabWeb')}</span>
             </button>
           )}
         </div>

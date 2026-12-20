@@ -4,16 +4,22 @@ English | [日本語](README.md)
 
 A modern **FreeMind 1.0.1 compatible** mind map editor. Running both in the browser and as an **Electron desktop app**, it lets you manage, search, and link multiple maps as a "Forest", and replay the growth of your ideas with sound and animation via **Presentation Mode**.
 
-> [!NOTE]
-> The application UI is currently available in **Japanese only**.
-
 - Built with React 19 + TypeScript + Vite (with Electron packaging for Windows desktop)
+- **Bilingual UI (English & Japanese)**: auto-detects OS/browser locale with an `Auto / English / 日本語` switcher in the About modal
 - Web version stores data locally in `localStorage` without any server; Desktop version reads and writes local `.mm` files directly
 - Full round-trip compatibility with existing FreeMind / Freeplane `.mm` files (including `.mm` file association)
 
 ---
 
 ## ✨ Key Features
+
+### 🌐 Bilingual UI — English & Japanese (v2.3.0)
+
+- **Automatic Locale Detection**: launches in Japanese on Japanese OS/browser locales and in English otherwise
+- **In-App Switcher**: switch between **`Auto`**, **`English`**, and **`日本語`** anytime inside the About modal (`forestMind` logo on the top-left toolbar) to keep the toolbar uncluttered
+- **Bilingual `.mm` Task Attributes**: recognizes both English (`Status` / `Priority` / `Due` + `Todo` / `In Progress` / `Waiting` / `Done`, `High` / `Medium` / `Low`) and Japanese (`ステータス` / `優先度` / `期限` + `未着手` / `進行中` / `確認待ち` / `完了`, `高` / `中` / `低`) attributes seamlessly; preserves existing node attribute language on edit and writes new attributes in the active UI locale
+- **Language-Specific Templates & Welcome Map**: 7 built-in templates and the initial welcome map automatically match your selected language (`{{weekday}}` expands to `Sun`–`Sat` in English or `日`–`土` in Japanese)
+- **Localized Desktop Dialogs & Installer**: Electron native dialogs (save confirmation, Trash warnings, errors) and the Windows NSIS installer follow the active language automatically
 
 ### 📝 Mind Map Editing
 
@@ -44,7 +50,7 @@ Edit details of the selected node in the right-side inspector:
 | --- | --- |
 | Text | Node label |
 | Style | Text color, background color, font size, bold / italic |
-| Link | URL or local `.mm` / `.md` file path (relative path picker via `.mm参照` in Desktop) |
+| Link | URL or local `.mm` / `.md` file path (relative path picker via `Browse .mm` in Desktop) |
 | Note | Detailed note attached to the node (with popover preview) |
 | Cloud | Trapezoidal / convex cloud enclosure around a subtree |
 | Arrow Links | Cross-node relationship arrows |
@@ -61,7 +67,7 @@ Edit details of the selected node in the right-side inspector:
 - **Safe Map Deletion (OS Trash / Recycle Bin)**: move saved `.mm` files to the OS Trash from Forest View cards, the Overview Inspector, or the tab context menu, with unsaved-changes and incoming backlink warnings plus automatic tab, recent-file, and folder cleanup
 - **Branch Split & Merge**: extract a large branch (or currently focused subtree) into a new standalone `.mm` file or tab via the context menu (updating the origin node with a relative `.mm` / `forest://` link, with optional branch collapse), or merge another open tab / external `.mm` file cleanly under any node with automatic ID remapping
 - **Tree-to-Tree Portal Preview (Ghost Nodes)**: toggle inline read-only ghost subtree previews right on the canvas for nodes linking to external `.mm` (`#NODE_ID` supported) or `forest://` maps, enclosed in a dashed portal container with one-click jump to open in its own tab
-- **Forest View (`カード表示` / `俯瞰表示` / `タスク一覧`)**:
+- **Forest View (`Cards` / `Graph` / `Tasks`)**:
   - **Cards View**: node count, max depth, main topic preview, and deduplicated cross-search across open tabs and active Forest Folders
   - **Forest Overview Map** (toggled inside Forest View or via `Ctrl+Shift+G`): **6 botanical tree SVG species** classified by scale/depth/hub links, 4-stage rolling **Season Colors** (this week / this month / this year / older than 1 year in deep maple red, using XML timestamps or OS file mtime), 2D great-forest layout with topographic ridge waves, fullscreen mode (`F` / `Esc`), smooth pan & cursor-anchored wheel zoom, **Full Forest vs. Related Network** scope toggle (with one-click entry from the map toolbar or tab context menu), active Forest Folder clear chip, and a right-side inspector panel
     - **Auto-Discovery of Unopened Related Maps (v2.2.0)**: in the Desktop app, unopened `.mm` link targets are automatically loaded recursively (`🔗` icon), and Related Overview safely scans the matching registered Forest Folder or lightweight same-folder context (read-only, without altering write permissions or recent files) to surface backlinks from unopened files
@@ -81,12 +87,12 @@ Edit details of the selected node in the right-side inspector:
 
 ### ✅ Cross-Forest Tasks View & Due Dates (v2.2.0)
 
-- **Quick Access**: toggle via the Forest View **`タスク一覧`** tab (with an incomplete task count badge) or **`Ctrl+Shift+T`**
-- **Attribute-Tagged Task Extraction**: collects and deduplicates nodes tagged with `ステータス` (Status), `優先度` (Priority), or `期限` (Due Date) across all open tabs and active Forest Folder `.mm` files (icon-only nodes are skipped)
-- **List & 4-Column Kanban Board**: switch between List view and a drag-and-drop Kanban board (`未着手` / `進行中` / `確認待ち` / `完了`)
+- **Quick Access**: toggle via the Forest View **`Tasks`** tab (with an incomplete task count badge) or **`Ctrl+Shift+T`**
+- **Attribute-Tagged Task Extraction**: collects and deduplicates nodes tagged with `Status` / `Priority` / `Due` (and Japanese equivalents `ステータス` / `優先度` / `期限`) across all open tabs and active Forest Folder `.mm` files (icon-only nodes are skipped)
+- **List & 4-Column Kanban Board**: switch between List view and a drag-and-drop Kanban board (`Todo` / `In Progress` / `Waiting` / `Done`)
 - **Filters & Sorting**: keyword search, incomplete-only toggle, status, priority, due date filter (all / overdue / today / within 7 days / has due date), map filter, and sorting (due date / priority / modified / map)
 - **Inline Editing & Direct `.mm` Save**: update completion, status, priority, and due date directly from the list; in the Desktop app, changes to unopened Forest Folder `.mm` files are saved directly to disk (with one-click jump to the source map & node)
-- **Due Date Editing**: quickly set `期限` using `Today`, `Tomorrow`, `+7 days`, date picker, or clear in the Quick Style Palette (`Q` / `Ctrl+K`) and Node Properties Panel
+- **Due Date Editing**: quickly set `Due` using `Today`, `Tomorrow`, `+7d`, date picker, or clear in the Quick Style Palette (`Q` / `Ctrl+K`) and Node Properties Panel
 
 ### ▶️ Presentation Mode (Thought Replay)
 
@@ -244,7 +250,7 @@ npm run dev
 
 ## 📖 User Guide
 
-An end-user guide (in Japanese) is available in [USER_GUIDE.md](USER_GUIDE.md) and [USER_GUIDE.pdf](USER_GUIDE.pdf).
+An end-user guide is available in English ([USER_GUIDE.en.md](USER_GUIDE.en.md) / PDF: [USER_GUIDE.en.pdf](USER_GUIDE.en.pdf)) and Japanese ([USER_GUIDE.md](USER_GUIDE.md) / PDF: [USER_GUIDE.pdf](USER_GUIDE.pdf)).
 
 ## ☕ Support
 

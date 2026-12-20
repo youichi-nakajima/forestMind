@@ -1,6 +1,11 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../i18n/context';
 import type { MapTab } from '../hooks/useMindMap';
 import type { ActiveForestFolderData, ForestFolderEntry } from '../types/workspace';
+import {
+  getLocalizedPriorityValue,
+  getLocalizedStatusValue,
+} from '../utils/bilingualAttributes';
 import {
   EMPTY_FOREST_TASK_FILTER,
   extractForestTasks,
@@ -60,6 +65,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
   onOpenTask,
   onUpdateTask,
 }) => {
+  const { t, locale } = useI18n();
   const [displayMode, setDisplayMode] = useState<TaskViewDisplayMode>('list');
   const [filter, setFilter] = useState<ForestTaskFilter>(EMPTY_FOREST_TASK_FILTER);
   const [draggingTaskKey, setDraggingTaskKey] = useState<string | null>(null);
@@ -67,8 +73,8 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
   const [updatingTaskKey, setUpdatingTaskKey] = useState<string | null>(null);
 
   const allTasks = useMemo(
-    () => extractForestTasks(tabs, activeForestFolder),
-    [tabs, activeForestFolder]
+    () => extractForestTasks(tabs, activeForestFolder, undefined, locale),
+    [tabs, activeForestFolder, locale]
   );
 
   const summary = useMemo(() => summarizeForestTasks(allTasks), [allTasks]);
@@ -82,8 +88,8 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
     }
     return Array.from(seen.entries())
       .map(([mapKey, mapTitle]) => ({ mapKey, mapTitle }))
-      .sort((a, b) => a.mapTitle.localeCompare(b.mapTitle, 'ja'));
-  }, [allTasks]);
+      .sort((a, b) => a.mapTitle.localeCompare(b.mapTitle, locale));
+  }, [allTasks, locale]);
 
   const effectiveMapKey =
     filter.mapKey !== 'all' && !mapOptions.some(m => m.mapKey === filter.mapKey)
@@ -165,7 +171,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
   return (
     <div className="forest-tasks-shell">
       {/* Summary Strip */}
-      <div className="forest-tasks-summary" role="region" aria-label="タスクサマリー">
+      <div className="forest-tasks-summary" role="region" aria-label={t('forestTasks.summaryAria')}>
         <button
           type="button"
           className={`forest-summary-pill ${filter.incompleteOnly && filter.status === 'all' ? 'active' : ''}`}
@@ -178,7 +184,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
             }))
           }
         >
-          <span>未完了</span>
+          <span>{t('forestTasks.incomplete')}</span>
           <strong>{summary.incomplete}</strong>
         </button>
 
@@ -188,7 +194,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
           aria-pressed={filter.status === '進行中'}
           onClick={() => handleToggleStatusPill('進行中')}
         >
-          <span>進行中</span>
+          <span>{getLocalizedStatusValue('進行中', locale)}</span>
           <strong>{summary.inProgress}</strong>
         </button>
 
@@ -198,7 +204,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
           aria-pressed={filter.status === '確認待ち'}
           onClick={() => handleToggleStatusPill('確認待ち')}
         >
-          <span>確認待ち</span>
+          <span>{getLocalizedStatusValue('確認待ち', locale)}</span>
           <strong>{summary.waiting}</strong>
         </button>
 
@@ -213,7 +219,11 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
             }))
           }
         >
-          <span>優先度: 高</span>
+          <span>
+            {t('forestTasks.priorityLabel', {
+              priority: getLocalizedPriorityValue('高', locale),
+            })}
+          </span>
           <strong>{summary.highPriorityIncomplete}</strong>
         </button>
 
@@ -230,7 +240,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
           }
         >
           <AlertTriangle size={12} />
-          <span>期限切れ</span>
+          <span>{t('forestTasks.overdue')}</span>
           <strong>{summary.overdueIncomplete}</strong>
         </button>
 
@@ -246,7 +256,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
           }
         >
           <Calendar size={12} />
-          <span>今日まで</span>
+          <span>{t('forestTasks.dueToday')}</span>
           <strong>{summary.dueTodayIncomplete}</strong>
         </button>
 
@@ -256,7 +266,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
           aria-pressed={filter.status === '完了'}
           onClick={() => handleToggleStatusPill('完了')}
         >
-          <span>完了</span>
+          <span>{t('forestTasks.completed')}</span>
           <strong>{summary.completed}</strong>
         </button>
       </div>
@@ -268,8 +278,8 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
           <input
             type="text"
             className="forest-tasks-search-input"
-            aria-label="タスクを検索"
-            placeholder="タスク・パス・マップ名・期限で絞り込み..."
+            aria-label={t('forestTasks.searchAria')}
+            placeholder={t('forestTasks.searchPlaceholder')}
             value={filter.query}
             onChange={e => setFilter(prev => ({ ...prev, query: e.target.value }))}
           />
@@ -277,7 +287,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
             <button
               type="button"
               className="forest-tasks-search-clear"
-              aria-label="検索語をクリア"
+              aria-label={t('forestTasks.searchClearAria')}
               onClick={() => setFilter(prev => ({ ...prev, query: '' }))}
             >
               <X size={12} />
@@ -286,7 +296,11 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
         </div>
 
         <div className="forest-tasks-controls-group">
-          <div className="forest-tasks-mode-toggle" role="group" aria-label="表示形式切替">
+          <div
+            className="forest-tasks-mode-toggle"
+            role="group"
+            aria-label={t('forestTasks.displayModeAria')}
+          >
             <button
               type="button"
               className={`forest-tasks-mode-btn ${displayMode === 'list' ? 'active' : ''}`}
@@ -294,7 +308,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
               onClick={() => setDisplayMode('list')}
             >
               <List size={14} />
-              <span>リスト表示</span>
+              <span>{t('forestTasks.listView')}</span>
             </button>
             <button
               type="button"
@@ -303,7 +317,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
               onClick={() => setDisplayMode('board')}
             >
               <Columns3 size={14} />
-              <span>ボード表示</span>
+              <span>{t('forestTasks.boardView')}</span>
             </button>
           </div>
 
@@ -320,12 +334,12 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
             }
           >
             <CheckSquare size={14} />
-            <span>未完了のみ</span>
+            <span>{t('forestTasks.incompleteOnly')}</span>
           </button>
 
           <select
             className="forest-tasks-select"
-            aria-label="優先度フィルタ"
+            aria-label={t('forestTasks.priorityFilterAria')}
             value={filter.priority}
             onChange={e =>
               setFilter(prev => ({
@@ -334,17 +348,19 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
               }))
             }
           >
-            <option value="all">優先度: すべて</option>
+            <option value="all">{t('forestTasks.priorityAll')}</option>
             {TASK_PRIORITY_VALUES.map(p => (
               <option key={p} value={p}>
-                優先度: {p}
+                {t('forestTasks.priorityLabel', {
+                  priority: getLocalizedPriorityValue(p, locale),
+                })}
               </option>
             ))}
           </select>
 
           <select
             className="forest-tasks-select"
-            aria-label="期限フィルタ"
+            aria-label={t('forestTasks.dueFilterAria')}
             value={filter.dueFilter}
             onChange={e =>
               setFilter(prev => ({
@@ -353,20 +369,22 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
               }))
             }
           >
-            <option value="all">期限: すべて</option>
-            <option value="overdue">期限切れ</option>
-            <option value="today">今日</option>
-            <option value="week">7日以内</option>
-            <option value="hasDue">期限あり</option>
+            <option value="all">{t('forestTasks.dueAll')}</option>
+            <option value="overdue">{t('forestTasks.dueOverdue')}</option>
+            <option value="today">{t('forestTasks.dueTodayOption')}</option>
+            <option value="week">{t('forestTasks.dueWeek')}</option>
+            <option value="hasDue">{t('forestTasks.dueHasDue')}</option>
           </select>
 
           <select
             className="forest-tasks-select"
-            aria-label="マップフィルタ"
+            aria-label={t('forestTasks.mapFilterAria')}
             value={effectiveMapKey}
             onChange={e => setFilter(prev => ({ ...prev, mapKey: e.target.value }))}
           >
-            <option value="all">すべてのマップ ({mapOptions.length})</option>
+            <option value="all">
+              {t('forestTasks.mapAll', { count: mapOptions.length })}
+            </option>
             {mapOptions.map(m => (
               <option key={m.mapKey} value={m.mapKey}>
                 {m.mapTitle}
@@ -376,7 +394,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
 
           <select
             className="forest-tasks-select"
-            aria-label="並び替え"
+            aria-label={t('forestTasks.sortAria')}
             value={filter.sortBy}
             onChange={e =>
               setFilter(prev => ({
@@ -385,22 +403,22 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
               }))
             }
           >
-            <option value="dueDate">並び替え: 期限順</option>
-            <option value="priority">並び替え: 優先度順</option>
-            <option value="modified">並び替え: 更新日時順</option>
-            <option value="map">並び替え: マップ順</option>
+            <option value="dueDate">{t('forestTasks.sortDueDate')}</option>
+            <option value="priority">{t('forestTasks.sortPriority')}</option>
+            <option value="modified">{t('forestTasks.sortModified')}</option>
+            <option value="map">{t('forestTasks.sortMap')}</option>
           </select>
 
           {activeForestFolder ? (
             <div className="forest-active-folder-pill">
               <Folder size={13} />
-              <span>森: {activeForestFolder.name}</span>
+              <span>{t('forestTasks.activeFolderPill', { name: activeForestFolder.name })}</span>
               {onSelectForestFolder && (
                 <button
                   type="button"
                   className="forest-folder-chip-action"
-                  aria-label="森フォルダを再スキャン"
-                  title="森フォルダを再スキャン"
+                  aria-label={t('forestTasks.rescanFolderAria')}
+                  title={t('forestTasks.rescanFolderAria')}
                   disabled={isScanningForestFolder}
                   onClick={() => onSelectForestFolder(activeForestFolder.folderPath)}
                 >
@@ -411,8 +429,8 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                 <button
                   type="button"
                   className="forest-folder-chip-remove"
-                  aria-label="森フォルダの読み込みを解除"
-                  title="森フォルダの読み込みを解除"
+                  aria-label={t('forestTasks.unloadFolderAria')}
+                  title={t('forestTasks.unloadFolderAria')}
                   onClick={onClearActiveForestFolder}
                 >
                   <X size={12} />
@@ -424,14 +442,14 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
             onSelectForestFolder && (
               <select
                 className="forest-tasks-select"
-                aria-label="森フォルダを選択"
+                aria-label={t('forestTasks.selectFolderAria')}
                 value=""
                 disabled={isScanningForestFolder}
                 onChange={e => {
                   if (e.target.value) onSelectForestFolder(e.target.value);
                 }}
               >
-                <option value="">森フォルダを読み込む...</option>
+                <option value="">{t('forestTasks.loadFolderPlaceholder')}</option>
                 {forestFolders.map(folder => (
                   <option key={folder.folderPath} value={folder.folderPath}>
                     📁 {folder.name}
@@ -446,10 +464,10 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
               type="button"
               className="forest-tasks-reset-btn"
               onClick={resetFilters}
-              title="絞り込みをリセット"
+              title={t('forestTasks.resetFiltersTitle')}
             >
               <RotateCcw size={13} />
-              <span>フィルタ解除</span>
+              <span>{t('forestTasks.resetFilters')}</span>
             </button>
           )}
         </div>
@@ -460,23 +478,26 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
         {allTasks.length === 0 ? (
           <div className="forest-tasks-empty">
             <CheckSquare size={32} />
-            <h4>集計対象のタスクがまだありません</h4>
+            <h4>{t('forestTasks.emptyTitle')}</h4>
             <p>
-              ノードに <code>Q</code> / <code>Ctrl+K</code> またはプロパティパネルから
-              <strong>「ステータス」「優先度」「期限」</strong>を付けると、開いているタブや森フォルダから自動でここに集約されます。
+              {t('forestTasks.emptyHintPrefix')}
+              <code>Q</code> / <code>Ctrl+K</code>
+              {t('forestTasks.emptyHintMiddle')}
+              <strong>{t('forestTasks.emptyHintAttrs')}</strong>
+              {t('forestTasks.emptyHintSuffix')}
             </p>
           </div>
         ) : filteredTasks.length === 0 ? (
           <div className="forest-tasks-empty">
             <Search size={30} />
-            <h4>条件に一致するタスクがありません</h4>
-            <p>絞り込み条件を変更するか、フィルタを解除してください。</p>
+            <h4>{t('forestTasks.noMatchTitle')}</h4>
+            <p>{t('forestTasks.noMatchDesc')}</p>
             <button type="button" className="toolbar-btn" onClick={resetFilters}>
-              フィルタをすべて解除
+              {t('forestTasks.clearAllFilters')}
             </button>
           </div>
         ) : displayMode === 'list' ? (
-          <div className="forest-tasks-list" role="list" aria-label="森横断タスクリスト">
+          <div className="forest-tasks-list" role="list" aria-label={t('forestTasks.listAria')}>
             {filteredTasks.map(task => {
               const dueInputValue = parseDueDateYmd(task.dueDate)?.normalized ?? '';
               const isUpdating = updatingTaskKey === task.key;
@@ -492,10 +513,14 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                     disabled={!onUpdateTask || isUpdating}
                     aria-label={
                       task.isCompleted
-                        ? `${task.nodeText} を未完了に戻す`
-                        : `${task.nodeText} を完了にする`
+                        ? t('forestTasks.markIncompleteAria', { title: task.nodeText })
+                        : t('forestTasks.markCompleteAria', { title: task.nodeText })
                     }
-                    title={task.isCompleted ? '未完了に戻す' : '完了にする'}
+                    title={
+                      task.isCompleted
+                        ? t('forestTasks.markIncompleteTitle')
+                        : t('forestTasks.markCompleteTitle')
+                    }
                     onClick={() => void triggerUpdateTask(task, { toggleComplete: true })}
                   >
                     {task.isCompleted && <Check size={13} />}
@@ -517,12 +542,18 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                       {renderTaskIcons(task.icons)}
                       <span className="forest-task-title">{task.nodeText}</span>
                       {task.hasNote && (
-                        <span className="forest-task-meta-badge" title="ノートあり">
+                        <span
+                          className="forest-task-meta-badge"
+                          title={t('forestTasks.hasNoteTitle')}
+                        >
                           <FileText size={11} />
                         </span>
                       )}
                       {task.hasLink && (
-                        <span className="forest-task-meta-badge" title="リンクあり">
+                        <span
+                          className="forest-task-meta-badge"
+                          title={t('forestTasks.hasLinkTitle')}
+                        >
                           <LinkIcon size={11} />
                         </span>
                       )}
@@ -533,8 +564,8 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                         className={`forest-task-source-badge ${task.source}`}
                         title={
                           task.source === 'tab'
-                            ? '開いているタブ'
-                            : task.filePath || '森フォルダ内の .mm ファイル（一覧から直接更新可）'
+                            ? t('forestTasks.sourceTabTitle')
+                            : task.filePath || t('forestTasks.sourceFolderTitle')
                         }
                       >
                         {task.source === 'tab' ? '🌲' : '📁'} {task.mapTitle}
@@ -546,7 +577,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                   <div className="forest-task-inline-controls">
                     <select
                       className={`forest-task-inline-select status-${task.boardColumn}`}
-                      aria-label={`${task.nodeText} のステータス`}
+                      aria-label={t('forestTasks.statusSelectAria', { title: task.nodeText })}
                       disabled={!onUpdateTask || isUpdating}
                       value={task.status ?? ''}
                       onChange={e => {
@@ -555,17 +586,19 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                         void triggerUpdateTask(task, { status: val });
                       }}
                     >
-                      {!task.status && <option value="">ステータス未設定</option>}
+                      {!task.status && (
+                        <option value="">{t('forestTasks.statusUnset')}</option>
+                      )}
                       {TASK_STATUS_VALUES.map(st => (
                         <option key={st} value={st}>
-                          {st}
+                          {getLocalizedStatusValue(st, locale)}
                         </option>
                       ))}
                     </select>
 
                     <select
                       className={`forest-task-inline-select priority-${task.priority ?? 'none'}`}
-                      aria-label={`${task.nodeText} の優先度`}
+                      aria-label={t('forestTasks.prioritySelectAria', { title: task.nodeText })}
                       disabled={!onUpdateTask || isUpdating}
                       value={task.priority ?? ''}
                       onChange={e => {
@@ -575,10 +608,12 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                         });
                       }}
                     >
-                      <option value="">優先度: なし</option>
+                      <option value="">{t('forestTasks.priorityNone')}</option>
                       {TASK_PRIORITY_VALUES.map(p => (
                         <option key={p} value={p}>
-                          優先度: {p}
+                          {t('forestTasks.priorityLabel', {
+                            priority: getLocalizedPriorityValue(p, locale),
+                          })}
                         </option>
                       ))}
                     </select>
@@ -587,7 +622,7 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                       <input
                         type="date"
                         className={`forest-task-due-input urgency-${task.dueUrgency}`}
-                        aria-label={`${task.nodeText} の期限`}
+                        aria-label={t('forestTasks.dueInputAria', { title: task.nodeText })}
                         disabled={!onUpdateTask || isUpdating}
                         value={dueInputValue}
                         onChange={e =>
@@ -596,7 +631,12 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                       />
                       {task.dueDate && (
                         <span className={`forest-task-due-label urgency-${task.dueUrgency}`}>
-                          {formatDueDateRelativeLabel(task.dueDate, task.isCompleted)}
+                          {formatDueDateRelativeLabel(
+                            task.dueDate,
+                            task.isCompleted,
+                            undefined,
+                            locale
+                          )}
                         </span>
                       )}
                     </div>
@@ -604,11 +644,11 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                     <button
                       type="button"
                       className="forest-task-open-btn"
-                      title="このノードをマップで開く"
-                      aria-label={`${task.nodeText} をマップで開く`}
+                      title={t('forestTasks.openNodeTitle')}
+                      aria-label={t('forestTasks.openNodeAria', { title: task.nodeText })}
                       onClick={() => onOpenTask(task)}
                     >
-                      <span>開く</span>
+                      <span>{t('common.open')}</span>
                       <ArrowRight size={13} />
                     </button>
                   </div>
@@ -617,7 +657,11 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
             })}
           </div>
         ) : (
-          <div className="forest-tasks-board" role="region" aria-label="ステータス別カンバンボード">
+          <div
+            className="forest-tasks-board"
+            role="region"
+            aria-label={t('forestTasks.boardAria')}
+          >
             {TASK_STATUS_VALUES.map(column => {
               const items = boardColumns[column];
               const isDropTarget = dragOverColumn === column;
@@ -640,13 +684,17 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                   onDrop={e => handleColumnDrop(e, column)}
                 >
                   <div className="forest-kanban-col-header">
-                    <span className="forest-kanban-col-title">{column}</span>
+                    <span className="forest-kanban-col-title">
+                      {getLocalizedStatusValue(column, locale)}
+                    </span>
                     <span className="forest-kanban-col-count">{items.length}</span>
                   </div>
 
                   <div className="forest-kanban-col-body">
                     {items.length === 0 ? (
-                      <div className="forest-kanban-empty">ここへドラッグして移動</div>
+                      <div className="forest-kanban-empty">
+                        {t('forestTasks.kanbanEmpty')}
+                      </div>
                     ) : (
                       items.map(task => {
                         const dueInputValue = parseDueDateYmd(task.dueDate)?.normalized ?? '';
@@ -673,8 +721,12 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                                 disabled={!onUpdateTask || isUpdating}
                                 aria-label={
                                   task.isCompleted
-                                    ? `${task.nodeText} を未完了に戻す`
-                                    : `${task.nodeText} を完了にする`
+                                    ? t('forestTasks.markIncompleteAria', {
+                                        title: task.nodeText,
+                                      })
+                                    : t('forestTasks.markCompleteAria', {
+                                        title: task.nodeText,
+                                      })
                                 }
                                 onClick={() =>
                                   void triggerUpdateTask(task, { toggleComplete: true })
@@ -688,14 +740,19 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                                   <span
                                     className={`forest-kanban-priority-badge priority-${task.priority}`}
                                   >
-                                    {task.priority}
+                                    {getLocalizedPriorityValue(task.priority, locale)}
                                   </span>
                                 )}
                                 {task.dueDate && (
                                   <span
                                     className={`forest-kanban-due-badge urgency-${task.dueUrgency}`}
                                   >
-                                    {formatDueDateRelativeLabel(task.dueDate, task.isCompleted)}
+                                    {formatDueDateRelativeLabel(
+                                      task.dueDate,
+                                      task.isCompleted,
+                                      undefined,
+                                      locale
+                                    )}
                                   </span>
                                 )}
                               </div>
@@ -731,7 +788,9 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                             <div className="forest-kanban-card-footer">
                               <select
                                 className="forest-task-inline-select compact"
-                                aria-label={`${task.nodeText} のステータス`}
+                                aria-label={t('forestTasks.statusSelectAria', {
+                                  title: task.nodeText,
+                                })}
                                 disabled={!onUpdateTask || isUpdating}
                                 value={task.boardColumn}
                                 onChange={e =>
@@ -742,14 +801,16 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                               >
                                 {TASK_STATUS_VALUES.map(st => (
                                   <option key={st} value={st}>
-                                    {st}
+                                    {getLocalizedStatusValue(st, locale)}
                                   </option>
                                 ))}
                               </select>
                               <input
                                 type="date"
                                 className="forest-task-due-input compact"
-                                aria-label={`${task.nodeText} の期限`}
+                                aria-label={t('forestTasks.dueInputAria', {
+                                  title: task.nodeText,
+                                })}
                                 disabled={!onUpdateTask || isUpdating}
                                 value={dueInputValue}
                                 onChange={e =>

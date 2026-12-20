@@ -4,14 +4,21 @@ import {
   buildCopyableEnvText,
   formatEnvironmentSummary,
   formatPlatformLabel,
+  getUserGuideUrl,
 } from '../aboutInfo';
 
 describe('aboutInfo', () => {
   it('exposes expected application metadata and HTTPS links including Buy Me a Coffee', () => {
     expect(APP_INFO.name).toBe('forestMind');
-    expect(APP_INFO.version).toBe('2.2.0');
+    expect(APP_INFO.version).toBe('2.3.0');
     expect(APP_INFO.license).toBe('MIT License');
     expect(APP_INFO.links.buyMeACoffee).toBe('https://buymeacoffee.com/youichinakq');
+    expect(getUserGuideUrl('ja')).toBe(
+      'https://github.com/youichi-nakajima/forestMind/blob/main/USER_GUIDE.md'
+    );
+    expect(getUserGuideUrl('en')).toBe(
+      'https://github.com/youichi-nakajima/forestMind/blob/main/USER_GUIDE.en.md'
+    );
     for (const url of Object.values(APP_INFO.links)) {
       expect(url.startsWith('https://')).toBe(true);
     }

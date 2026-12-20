@@ -26,6 +26,7 @@ import {
   Network,
   BookmarkPlus,
 } from 'lucide-react';
+import { useI18n } from '../i18n/context';
 import type { RecentFileEntry } from '../types/workspace';
 
 interface ToolbarProps {
@@ -131,6 +132,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onRemoveRecentFile,
   onClearRecentFiles,
 }) => {
+  const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const openDropdownRef = useRef<HTMLDivElement>(null);
@@ -200,8 +202,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
     <button
       type="button"
       className="toolbar-section app-brand app-brand-btn"
-      title="forestMind について"
-      aria-label="forestMind について"
+      title={t('about.title')}
+      aria-label={t('about.title')}
       onClick={onOpenAbout}
     >
       <span className="brand-icon">🌲</span>
@@ -238,8 +240,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           <button
             type="button"
             className={`toolbar-btn icon-only open-recent-toggle-btn ${showRecentMenu ? 'active' : ''}`}
-            title="最近使ったファイル"
-            aria-label="最近使ったファイル"
+            title={t('toolbar.recentFiles')}
+            aria-label={t('toolbar.recentFiles')}
             aria-expanded={showRecentMenu}
             onClick={() => {
               setShowRecentMenu(prev => !prev);
@@ -251,11 +253,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         )}
 
         {showRecentMenu && hasRecent && (
-          <div className="recent-files-menu" role="menu" aria-label="最近使ったファイル">
+          <div className="recent-files-menu" role="menu" aria-label={t('toolbar.recentFiles')}>
             <div className="recent-files-header">
               <span className="recent-files-heading">
                 <Clock size={12} />
-                <span>最近使ったファイル</span>
+                <span>{t('toolbar.recentFiles')}</span>
               </span>
               {onClearRecentFiles && (
                 <button
@@ -266,7 +268,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                     setShowRecentMenu(false);
                   }}
                 >
-                  クリア
+                  {t('common.clear')}
                 </button>
               )}
             </div>
@@ -292,8 +294,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                       <button
                         type="button"
                         className="recent-file-remove-btn"
-                        title="履歴から除外"
-                        aria-label={`${entry.fileName} を履歴から除外`}
+                        title={t('toolbar.removeFromRecent')}
+                        aria-label={t('toolbar.removeItemFromRecent', { name: entry.fileName })}
                         onClick={e => {
                           e.stopPropagation();
                           onRemoveRecentFile(entry.filePath);
@@ -318,7 +320,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   if (isForestViewOpen) {
     return (
       <header className="toolbar forest-toolbar">
-        {renderBrandButton('森林ビュー', true)}
+        {renderBrandButton(t('toolbar.forestBadge'), true)}
 
         <div className="toolbar-divider" />
 
@@ -327,11 +329,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           {onNewTab && (
             <button
               className="toolbar-btn primary-action-btn"
-              title="新しいマインドマップを作成 (Ctrl+Shift+N)"
+              title={t('toolbar.newMapTitle')}
               onClick={onNewTab}
             >
               <Plus size={16} />
-              <span>新規マップ</span>
+              <span>{t('toolbar.newMap')}</span>
             </button>
           )}
 
@@ -343,17 +345,17 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onChange={handleFileChange}
           />
           {renderOpenControl(
-            'ファイルを開く',
-            'FreeMind (.mm) または Markdown (.md) ファイルを開いて森林に追加'
+            t('toolbar.openFile'),
+            t('toolbar.openFileForestTitle')
           )}
 
           <button
             className="toolbar-btn searcher-trigger-btn"
-            title="PC上のフォルダ配下の全 .mm ファイルを横断検索"
+            title={t('toolbar.folderSearchTitle')}
             onClick={onOpenSearcher}
           >
             <FolderSearch size={15} className="searcher-btn-icon" />
-            <span>フォルダ横断検索</span>
+            <span>{t('toolbar.folderSearch')}</span>
           </button>
         </div>
 
@@ -364,11 +366,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           {onCloseForestView && (
             <button
               className="toolbar-btn secondary return-map-btn"
-              title="選択中のマインドマップ編集画面に戻る"
+              title={t('toolbar.backToEditorTitle')}
               onClick={onCloseForestView}
             >
               <ArrowLeft size={16} />
-              <span>マップ編集に戻る</span>
+              <span>{t('toolbar.backToEditor')}</span>
             </button>
           )}
 
@@ -376,7 +378,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
           <button
             className="toolbar-btn icon-only"
-            title="ショートカット操作ガイド"
+            title={t('common.shortcutGuide')}
             onClick={onOpenHelp}
           >
             <HelpCircle size={16} />
@@ -384,7 +386,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           {onToggleTheme && (
             <button
               className="toolbar-btn icon-only"
-              title={isDarkMode ? 'ライトテーマに切り替え' : 'ダークテーマに切り替え'}
+              title={isDarkMode ? t('common.lightTheme') : t('common.darkTheme')}
               onClick={onToggleTheme}
             >
               {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
@@ -413,19 +415,19 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           style={{ display: 'none' }}
           onChange={handleFileChange}
         />
-        {renderOpenControl('開く', 'FreeMind (.mm) または Markdown (.md) ファイルを開く')}
+        {renderOpenControl(t('common.open'), t('toolbar.openFileTitle'))}
 
         <div ref={exportDropdownRef} className="export-dropdown-wrapper">
           <button
             className="toolbar-btn"
-            title="エクスポート形式を選択"
+            title={t('toolbar.saveMenuTitle')}
             onClick={() => {
               setShowExportMenu(prev => !prev);
               setShowRecentMenu(false);
             }}
           >
             <Download size={16} />
-            <span>保存 ▾</span>
+            <span>{t('toolbar.saveMenu')}</span>
           </button>
           {showExportMenu && (
             <div className="export-menu" onClick={() => setShowExportMenu(false)}>
@@ -433,8 +435,14 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 <button className="export-menu-item" onClick={onSaveDirect}>
                   <Download size={14} />
                   <div>
-                    <strong>{activeFilePath ? '上書き保存 (Ctrl+S)' : 'ファイルに保存 (Ctrl+S)'}</strong>
-                    <p>{activeFilePath ? activeFilePath.split(/[\\/]/).pop() : '保存先を選択'}</p>
+                    <strong>
+                      {activeFilePath ? t('toolbar.saveOverwrite') : t('toolbar.saveToFile')}
+                    </strong>
+                    <p>
+                      {activeFilePath
+                        ? activeFilePath.split(/[\\/]/).pop()
+                        : t('toolbar.chooseSaveDest')}
+                    </p>
                   </div>
                 </button>
               )}
@@ -442,22 +450,22 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 <Download size={14} />
                 <div>
                   <strong>FreeMind (.mm)</strong>
-                  <p>完全互換XML形式</p>
+                  <p>{t('toolbar.freemindDesc')}</p>
                 </div>
               </button>
               <button className="export-menu-item" onClick={onExportMarkdown}>
                 <FileText size={14} />
                 <div>
                   <strong>Markdown (.md)</strong>
-                  <p>箇条書きアウトライン形式</p>
+                  <p>{t('toolbar.markdownDesc')}</p>
                 </div>
               </button>
               {onExportPng && (
                 <button className="export-menu-item" onClick={onExportPng}>
                   <ImageIcon size={14} />
                   <div>
-                    <strong>PNG 画像 (.png)</strong>
-                    <p>高解像度画像として保存</p>
+                    <strong>{t('toolbar.pngLabel')}</strong>
+                    <p>{t('toolbar.pngDesc')}</p>
                   </div>
                 </button>
               )}
@@ -465,8 +473,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 <button className="export-menu-item" onClick={onExportSvg}>
                   <ImageIcon size={14} />
                   <div>
-                    <strong>SVG 画像 (.svg)</strong>
-                    <p>拡大縮小しても劣化しない形式</p>
+                    <strong>{t('toolbar.svgLabel')}</strong>
+                    <p>{t('toolbar.svgDesc')}</p>
                   </div>
                 </button>
               )}
@@ -476,8 +484,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                   <button className="export-menu-item" onClick={onSaveAsTemplate}>
                     <BookmarkPlus size={14} />
                     <div>
-                      <strong>テンプレートとして保存…</strong>
-                      <p>マイテンプレートに登録して再利用</p>
+                      <strong>{t('toolbar.saveAsTemplate')}</strong>
+                      <p>{t('toolbar.saveAsTemplateDesc')}</p>
                     </div>
                   </button>
                 </>
@@ -493,14 +501,14 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       <div className="toolbar-group">
         <button
           className="toolbar-btn icon-only"
-          title="すべてのノードを展開"
+          title={t('toolbar.unfoldAllTitle')}
           onClick={onUnfoldAll}
         >
           <ChevronsDown size={16} />
         </button>
         <button
           className="toolbar-btn icon-only"
-          title="ルート以外をすべて折りたたむ"
+          title={t('toolbar.foldAllTitle')}
           onClick={onFoldAll}
         >
           <ChevronsUp size={16} />
@@ -512,10 +520,10 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             disabled={!isFocused && !canFocusSelected}
             title={
               isFocused
-                ? 'フォーカス解除 (Esc)'
-                : '選択ブランチにフォーカス (Ctrl+Shift+F)'
+                ? t('toolbar.focusExitTitle')
+                : t('toolbar.focusBranchTitle')
             }
-            aria-label="フォーカスモード切替"
+            aria-label={t('toolbar.focusAriaLabel')}
             onClick={onToggleFocus}
           >
             <Focus size={16} />
@@ -529,7 +537,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       <div className="toolbar-group">
         <button
           className="toolbar-btn icon-only"
-          title="元に戻す (Ctrl+Z)"
+          title={t('toolbar.undoTitle')}
           disabled={!canUndo}
           onClick={onUndo}
         >
@@ -537,7 +545,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         </button>
         <button
           className="toolbar-btn icon-only"
-          title="やり直し (Ctrl+Y)"
+          title={t('toolbar.redoTitle')}
           disabled={!canRedo}
           onClick={onRedo}
         >
@@ -555,11 +563,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               className={`toolbar-btn quick-palette-btn ${
                 isQuickPaletteOpen ? 'active' : ''
               }`}
-              title="クイック色分け・アイコン・タグ (Q / Ctrl+K)"
+              title={t('toolbar.quickPaletteTitle')}
               onClick={onToggleQuickPalette}
             >
               <Palette size={15} />
-              <span>クイック装飾</span>
+              <span>{t('toolbar.quickPalette')}</span>
             </button>
           </div>
           <div className="toolbar-divider" />
@@ -573,11 +581,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             className={`toolbar-btn presentation-trigger-btn ${
               isPresentationActive ? 'active' : ''
             }`}
-            title="思考の成長・プレゼンテーション自動再生 (F5)"
+            title={t('toolbar.presentationTitle')}
             onClick={onTogglePresentation}
           >
             <PlayCircle size={15} className="presentation-btn-icon" />
-            <span>思考再生</span>
+            <span>{t('toolbar.presentation')}</span>
           </button>
         </div>
       )}
@@ -587,11 +595,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           <button
             type="button"
             className="toolbar-btn related-overview-btn"
-            title="このマップとリンクでつながるマップだけを俯瞰表示"
+            title={t('toolbar.relatedOverviewTitle')}
             onClick={onOpenRelatedOverview}
           >
             <Network size={15} />
-            <span>関連俯瞰</span>
+            <span>{t('toolbar.relatedOverview')}</span>
           </button>
         </div>
       )}
@@ -605,7 +613,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           ref={searchInputRef}
           type="text"
           className="toolbar-search-input"
-          placeholder="マップ内検索 (Ctrl+F)..."
+          placeholder={t('toolbar.searchPlaceholder')}
           value={searchQuery}
           onChange={e => onSearchChange(e.target.value)}
           onKeyDown={e => {
@@ -622,7 +630,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           <span className="search-match-count">
             {searchResultCount > 0
               ? `${currentSearchIndex + 1}/${searchResultCount}`
-              : '0件'}
+              : t('toolbar.noMatches')}
           </span>
         )}
         {searchResultCount > 0 && (
@@ -630,14 +638,14 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             <button
               className="search-nav-btn"
               onClick={onPrevSearch}
-              title="前の一致へ (Shift+Enter)"
+              title={t('toolbar.prevMatchTitle')}
             >
               <ChevronUp size={12} />
             </button>
             <button
               className="search-nav-btn"
               onClick={onNextSearch}
-              title="次の一致へ (Enter)"
+              title={t('toolbar.nextMatchTitle')}
             >
               <ChevronDown size={12} />
             </button>
@@ -648,7 +656,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       {/* Folder Search trigger icon on map toolbar */}
       <button
         className="toolbar-btn icon-only"
-        title="PC上のフォルダ配下の全 .mm ファイルを横断検索"
+        title={t('toolbar.folderSearchTitle')}
         onClick={onOpenSearcher}
       >
         <FolderSearch size={16} />
@@ -661,12 +669,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           className={`toolbar-btn filter-trigger-btn ${
             isFilterBarOpen || activeFilterCount > 0 ? 'active' : ''
           }`}
-          title="マップ内フィルタ (Ctrl+Shift+L)"
-          aria-label="マップ内フィルタ"
+          title={t('toolbar.filterTitle')}
+          aria-label={t('toolbar.filter')}
           onClick={onToggleFilterBar}
         >
           <Filter size={15} />
-          <span>フィルタ</span>
+          <span>{t('toolbar.filter')}</span>
           {activeFilterCount > 0 && (
             <span className="toolbar-filter-badge">{activeFilterCount}</span>
           )}
@@ -679,7 +687,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       <div className="toolbar-group">
         <button
           className="toolbar-btn icon-only"
-          title="ショートカット操作ガイド"
+          title={t('common.shortcutGuide')}
           onClick={onOpenHelp}
         >
           <HelpCircle size={16} />
@@ -687,7 +695,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         {onToggleTheme && (
           <button
             className="toolbar-btn icon-only"
-            title={isDarkMode ? 'ライトテーマに切り替え' : 'ダークテーマに切り替え'}
+            title={isDarkMode ? t('common.lightTheme') : t('common.darkTheme')}
             onClick={onToggleTheme}
           >
             {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}

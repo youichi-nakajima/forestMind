@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const { createSettingsStore, resolveSaveDefaultPath, sanitizeFileName } = require('./settingsStore.cjs');
+const { resolveLocale, t: tElectron } = require('./i18n.cjs');
 const {
   TEMPLATES_DIR_NAME,
   scanMmDirectory,
@@ -29,6 +30,14 @@ const writableFilePaths = new Set();
 const READABLE_EXT_RE = /\.(mm|md|txt)$/i;
 const MAX_GRAPH_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_TEMPLATE_FILE_BYTES = 2 * 1024 * 1024;
+
+function getActiveLocale() {
+  return resolveLocale(settingsStore?.getLanguage() || 'auto', app.getLocale() || 'en');
+}
+
+function tr(key, params) {
+  return tElectron(getActiveLocale(), key, params);
+}
 
 function isAuthorizedForestFolder(folderPath) {
   if (typeof folderPath !== 'string' || !folderPath.trim()) {
@@ -95,7 +104,7 @@ if (!gotLock) {
         } catch (err) {
           console.error('Failed to read file from second-instance:', err);
           dialog.showErrorBox(
-            'ファイルを開けませんでした',
+            tr('dialog.openFailedTitle'),
             `${fileArg}\n${err instanceof Error ? err.message : String(err)}`
           );
         }
@@ -231,6 +240,19 @@ app.whenReady().then(() => {
     arch: process.arch,
   }));
 
+  ipcMain.handle('settings:getLanguage', () => ({
+    setting: settingsStore?.getLanguage() || 'auto',
+    systemLocale: app.getLocale() || 'en',
+  }));
+
+  ipcMain.handle('settings:setLanguage', (_event, setting) => {
+    const saved = settingsStore?.saveLanguage(setting) || 'auto';
+    return {
+      setting: saved,
+      systemLocale: app.getLocale() || 'en',
+    };
+  });
+
   ipcMain.handle('app:getInitialFile', () => {
     if (!initialFilePath || !fs.existsSync(initialFilePath)) return null;
     try {
@@ -248,7 +270,7 @@ app.whenReady().then(() => {
     } catch (err) {
       console.error('Failed to read initial file:', err);
       dialog.showErrorBox(
-        'ファイルを開けませんでした',
+        tr('dialog.openFailedTitle'),
         `${initialFilePath}\n${err instanceof Error ? err.message : String(err)}`
       );
       initialFilePath = null;
@@ -258,14 +280,14 @@ app.whenReady().then(() => {
 
   ipcMain.handle('dialog:openMmFile', async () => {
     const res = await dialog.showOpenDialog(mainWindow, {
-      title: 'マインドマップを開く',
+      title: tr('dialog.openMapTitle'),
       defaultPath: settingsStore?.getLastUsedDir(),
       properties: ['openFile'],
       filters: [
-        { name: 'MindMap / Markdown', extensions: ['mm', 'md', 'txt'] },
-        { name: 'FreeMind (.mm)', extensions: ['mm'] },
-        { name: 'Markdown (.md)', extensions: ['md', 'txt'] },
-        { name: 'All Files', extensions: ['*'] },
+        { name: tr('filter.mindmapMarkdown'), extensions: ['mm', 'md', 'txt'] },
+        { name: tr('filter.freemind'), extensions: ['mm'] },
+        { name: tr('filter.markdown'), extensions: ['md', 'txt'] },
+        { name: tr('filter.allFiles'), extensions: ['*'] },
       ],
     });
     if (res.canceled || res.filePaths.length === 0) return null;
@@ -275,7 +297,7 @@ app.whenReady().then(() => {
       content = fs.readFileSync(filePath, 'utf8');
     } catch (err) {
       dialog.showErrorBox(
-        'ファイルを開けませんでした',
+        tr('dialog.openFailedTitle'),
         `${filePath}\n${err instanceof Error ? err.message : String(err)}`
       );
       return null;
@@ -298,12 +320,12 @@ app.whenReady().then(() => {
     if (resolved && !READABLE_EXT_RE.test(resolved)) {
       return {
         ok: false,
-        error: '対応していないファイル形式です (.mm / .md / .txt のみ)',
+        error: tr('error.unsupportedFormat'),
         resolvedPath: resolved,
       };
     }
     if (!resolved || !fs.existsSync(resolved)) {
-      return { ok: false, error: 'ファイルが見つかりません', resolvedPath: resolved };
+      return { ok: false, error: tr('error.fileNotFound'), resolvedPath: resolved };
     }
     try {
       const content = fs.readFileSync(resolved, 'utf8');
@@ -333,7 +355,7 @@ app.whenReady().then(() => {
       return {
         ok: false,
         code: 'INVALID_TYPE',
-        error: '.mm ファイルのみ読み込めます',
+        error: tr('error.mmOnly'),
         resolvedPath: resolved,
       };
     }
@@ -344,7 +366,7 @@ app.whenReady().then(() => {
       return {
         ok: false,
         code: 'NOT_FOUND',
-        error: 'ファイルが見つかりません',
+        error: tr('error.fileNotFound'),
         resolvedPath: resolved,
       };
     }
@@ -352,7 +374,7 @@ app.whenReady().then(() => {
       return {
         ok: false,
         code: 'NOT_FOUND',
-        error: 'ファイルが見つかりません',
+        error: tr('error.fileNotFound'),
         resolvedPath: resolved,
       };
     }
@@ -360,7 +382,7 @@ app.whenReady().then(() => {
       return {
         ok: false,
         code: 'TOO_LARGE',
-        error: 'ファイルサイズが大きすぎるため自動読み込みをスキップしました',
+        error: tr('error.fileTooLargeGraph'),
         resolvedPath: resolved,
       };
     }
@@ -386,11 +408,11 @@ app.whenReady().then(() => {
 
   ipcMain.handle('graph:scanContextFolder', async (_event, anchorFilePath) => {
     if (typeof anchorFilePath !== 'string' || !anchorFilePath.trim()) {
-      return { ok: false, code: 'NOT_ALLOWED', error: '基準ファイルパスが不正です' };
+      return { ok: false, code: 'NOT_ALLOWED', error: tr('error.invalidAnchorPath') };
     }
     const trimmed = anchorFilePath.trim();
     if (!MM_EXT_RE.test(trimmed)) {
-      return { ok: false, code: 'NOT_ALLOWED', error: '.mm ファイルのみ対象です' };
+      return { ok: false, code: 'NOT_ALLOWED', error: tr('error.mmAnchorOnly') };
     }
     const resolved = path.resolve(trimmed);
     const currentState = settingsStore?.getWorkspaceState() || {
@@ -437,14 +459,14 @@ app.whenReady().then(() => {
       return {
         ok: false,
         code: 'NOT_ALLOWED',
-        error: 'このファイルの周辺フォルダ参照は許可されていません',
+        error: tr('error.contextScanNotAllowed'),
       };
     }
 
     const parentDir = path.dirname(resolved);
     try {
       if (!fs.existsSync(parentDir) || !fs.statSync(parentDir).isDirectory()) {
-        return { ok: false, code: 'NOT_FOUND', error: '親フォルダが見つかりません' };
+        return { ok: false, code: 'NOT_FOUND', error: tr('error.parentDirNotFound') };
       }
       const res = await scanMmDirectoryLimited(parentDir, {
         maxDepth: 2,
@@ -473,7 +495,7 @@ app.whenReady().then(() => {
       return {
         ok: false,
         code: 'NOT_ALLOWED',
-        error: 'このファイルへの上書き保存は許可されていません',
+        error: tr('error.saveNotAllowed'),
       };
     }
     try {
@@ -494,7 +516,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('dialog:saveMmFile', async (_event, defaultName, content, baseFilePath) => {
     if (typeof content !== 'string') {
-      return { canceled: true, error: '保存内容が不正です' };
+      return { canceled: true, error: tr('error.invalidSaveContent') };
     }
     const defaultPath = resolveSaveDefaultPath(
       typeof defaultName === 'string' ? defaultName : '',
@@ -502,11 +524,11 @@ app.whenReady().then(() => {
       settingsStore?.getLastUsedDir()
     );
     const res = await dialog.showSaveDialog(mainWindow, {
-      title: '名前を付けて保存',
+      title: tr('dialog.saveMapTitle'),
       defaultPath,
       filters: [
-        { name: 'FreeMind (.mm)', extensions: ['mm'] },
-        { name: 'All Files', extensions: ['*'] },
+        { name: tr('filter.freemind'), extensions: ['mm'] },
+        { name: tr('filter.allFiles'), extensions: ['*'] },
       ],
     });
     if (res.canceled || !res.filePath) return { canceled: true };
@@ -528,14 +550,14 @@ app.whenReady().then(() => {
   ipcMain.handle('dialog:pickTargetMmFile', async (_event, baseFilePath) => {
     try {
       const res = await dialog.showOpenDialog(mainWindow, {
-        title: 'リンク先のマインドマップ (.mm) を選択',
+        title: tr('dialog.pickTargetMmTitle'),
         properties: ['openFile'],
         defaultPath:
           (baseFilePath ? path.dirname(baseFilePath) : undefined) ||
           settingsStore?.getLastUsedDir(),
         filters: [
-          { name: 'FreeMind (.mm)', extensions: ['mm'] },
-          { name: 'All Files', extensions: ['*'] },
+          { name: tr('filter.freemind'), extensions: ['mm'] },
+          { name: tr('filter.allFiles'), extensions: ['*'] },
         ],
       });
       if (res.canceled || res.filePaths.length === 0) return null;
@@ -564,7 +586,7 @@ app.whenReady().then(() => {
   ipcMain.handle('dialog:scanMmFolder', async () => {
     if (!mainWindow || mainWindow.isDestroyed()) return null;
     const res = await dialog.showOpenDialog(mainWindow, {
-      title: '検索対象のフォルダを選択',
+      title: tr('dialog.scanFolderTitle'),
       defaultPath: settingsStore?.getLastUsedDir(),
       properties: ['openDirectory'],
     });
@@ -594,7 +616,7 @@ app.whenReady().then(() => {
       };
     }
     const res = await dialog.showOpenDialog(mainWindow, {
-      title: '森フォルダ（ワークスペース）を登録',
+      title: tr('dialog.pickForestFolderTitle'),
       defaultPath: settingsStore?.getLastUsedDir(),
       properties: ['openDirectory'],
     });
@@ -642,7 +664,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('workspace:scanFolderByPath', async (_event, folderPath) => {
     if (typeof folderPath !== 'string' || !folderPath.trim()) {
-      return { ok: false, code: 'NOT_ALLOWED', error: 'フォルダパスが不正です' };
+      return { ok: false, code: 'NOT_ALLOWED', error: tr('error.invalidFolderPath') };
     }
     const resolved = path.resolve(folderPath);
     const targetKey = pathKey(resolved);
@@ -657,14 +679,14 @@ app.whenReady().then(() => {
       return {
         ok: false,
         code: 'NOT_ALLOWED',
-        error: 'このフォルダのスキャンは許可されていません',
+        error: tr('error.folderScanNotAllowed'),
       };
     }
     if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
       return {
         ok: false,
         code: 'NOT_FOUND',
-        error: 'フォルダが見つかりません',
+        error: tr('error.folderNotFound'),
       };
     }
     try {
@@ -686,10 +708,10 @@ app.whenReady().then(() => {
     if (!mainWindow || mainWindow.isDestroyed()) return 'discard';
     const res = await dialog.showMessageBox(mainWindow, {
       type: 'warning',
-      title: '未保存の変更',
-      message: `「${title || '無題マップ'}」には未保存の変更があります。`,
-      detail: '閉じる前に変更を保存しますか？',
-      buttons: ['保存する', '保存しない', 'キャンセル'],
+      title: tr('dialog.unsavedTitle'),
+      message: tr('dialog.unsavedMessage', { title: title || tr('dialog.defaultUntitled') }),
+      detail: tr('dialog.unsavedDetail'),
+      buttons: [tr('dialog.unsavedSave'), tr('dialog.unsavedDiscard'), tr('dialog.unsavedCancel')],
       defaultId: 0,
       cancelId: 2,
       noLink: true,
@@ -705,27 +727,25 @@ app.whenReady().then(() => {
     const displayTitle =
       (typeof title === 'string' && title.trim()) ||
       (typeof filePath === 'string' && filePath ? path.basename(filePath) : '') ||
-      'マインドマップ';
+      tr('dialog.defaultMap');
     const detailLines = [];
     if (typeof filePath === 'string' && filePath.trim()) {
-      detailLines.push(`対象ファイル: ${filePath}`);
+      detailLines.push(tr('dialog.trashDetailFile', { filePath }));
     }
     if (hasUnsavedChanges) {
-      detailLines.push('※ このマップには未保存の変更があります。');
+      detailLines.push(tr('dialog.trashDetailUnsaved'));
     }
     if (typeof backlinkCount === 'number' && backlinkCount > 0) {
-      detailLines.push(
-        `※ 他の ${backlinkCount} 件のマップからリンクされています（削除するとリンク切れになります）。`
-      );
+      detailLines.push(tr('dialog.trashDetailBacklinks', { count: backlinkCount }));
     }
-    detailLines.push('OS のゴミ箱へ移動されるため、必要に応じて後から復元できます。');
+    detailLines.push(tr('dialog.trashDetailRecover'));
 
     const res = await dialog.showMessageBox(mainWindow, {
       type: 'warning',
-      title: 'マインドマップをゴミ箱へ移動',
-      message: `「${displayTitle}」をゴミ箱へ移動しますか？`,
+      title: tr('dialog.trashTitle'),
+      message: tr('dialog.trashMessage', { title: displayTitle }),
       detail: detailLines.join('\n'),
-      buttons: ['ゴミ箱へ移動', 'キャンセル'],
+      buttons: [tr('dialog.trashConfirm'), tr('dialog.cancel')],
       defaultId: 1,
       cancelId: 1,
       noLink: true,
@@ -735,7 +755,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('file:trashMmFile', async (_event, filePath) => {
     if (typeof filePath !== 'string' || !filePath.trim()) {
-      return { ok: false, code: 'NOT_ALLOWED', error: 'ファイルパスが不正です' };
+      return { ok: false, code: 'NOT_ALLOWED', error: tr('error.invalidFilePath') };
     }
     const resolved = path.resolve(filePath.trim());
     const currentState = settingsStore?.getWorkspaceState() || {
@@ -751,7 +771,7 @@ app.whenReady().then(() => {
       return {
         ok: false,
         code: 'NOT_ALLOWED',
-        error: 'このファイルの削除は許可されていません（開いている .mm または森フォルダ配下の .mm のみ対象です）',
+        error: tr('error.trashNotAllowed'),
       };
     }
     if (!fs.existsSync(resolved)) {
@@ -760,7 +780,7 @@ app.whenReady().then(() => {
       return {
         ok: false,
         code: 'NOT_FOUND',
-        error: 'ファイルが見つかりませんでした',
+        error: tr('error.fileNotFoundShort'),
         state,
       };
     }
@@ -768,7 +788,7 @@ app.whenReady().then(() => {
       return {
         ok: false,
         code: 'NOT_ALLOWED',
-        error: 'ファイル以外はゴミ箱へ移動できません',
+        error: tr('error.trashNonFile'),
       };
     }
     try {
@@ -810,14 +830,14 @@ app.whenReady().then(() => {
 
   ipcMain.handle('templates:listFolder', async (_event, forestFolderPath) => {
     if (typeof forestFolderPath !== 'string' || !forestFolderPath.trim()) {
-      return { ok: false, code: 'NOT_ALLOWED', error: '森フォルダのパスが不正です' };
+      return { ok: false, code: 'NOT_ALLOWED', error: tr('error.invalidTemplatePath') };
     }
     const resolved = path.resolve(forestFolderPath);
     if (!isAuthorizedForestFolder(resolved)) {
-      return { ok: false, code: 'NOT_ALLOWED', error: '許可されていない森フォルダです' };
+      return { ok: false, code: 'NOT_ALLOWED', error: tr('error.forestFolderNotAllowed') };
     }
     if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
-      return { ok: false, code: 'NOT_FOUND', error: '森フォルダが見つかりません' };
+      return { ok: false, code: 'NOT_FOUND', error: tr('error.forestFolderNotFound') };
     }
     try {
       const scanRes = await scanForestTemplatesDirectory(resolved);
@@ -842,15 +862,15 @@ app.whenReady().then(() => {
       !xmlContent.trim() ||
       xmlContent.length > MAX_TEMPLATE_FILE_BYTES
     ) {
-      return { ok: false, code: 'INVALID_INPUT', error: 'テンプレートの保存内容が不正です' };
+      return { ok: false, code: 'INVALID_INPUT', error: tr('error.invalidTemplateContent') };
     }
 
     const resolvedForest = path.resolve(forestFolderPath);
     if (!isAuthorizedForestFolder(resolvedForest)) {
-      return { ok: false, code: 'NOT_ALLOWED', error: '許可されていない森フォルダです' };
+      return { ok: false, code: 'NOT_ALLOWED', error: tr('error.forestFolderNotAllowed') };
     }
     if (!fs.existsSync(resolvedForest) || !fs.statSync(resolvedForest).isDirectory()) {
-      return { ok: false, code: 'NOT_FOUND', error: '森フォルダが見つかりません' };
+      return { ok: false, code: 'NOT_FOUND', error: tr('error.forestFolderNotFound') };
     }
 
     const templatesDir = path.join(resolvedForest, TEMPLATES_DIR_NAME);
@@ -860,7 +880,7 @@ app.whenReady().then(() => {
     const targetPath = path.join(templatesDir, safeFileName);
 
     if (!isPathInsideDir(targetPath, templatesDir)) {
-      return { ok: false, code: 'NOT_ALLOWED', error: '保存先パスが許可範囲外です' };
+      return { ok: false, code: 'NOT_ALLOWED', error: tr('error.templatePathOutside') };
     }
 
     try {

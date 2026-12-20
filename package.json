@@ -1,7 +1,7 @@
 {
   "name": "forestmind",
   "private": true,
-  "version": "2.2.0",
+  "version": "2.3.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -43,7 +43,12 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "include": "electron/installer.nsh"
+      "include": "electron/installer.nsh",
+      "multiLanguageInstaller": true,
+      "installerLanguages": [
+        "en_US",
+        "ja_JP"
+      ]
     }
   },
   "dependencies": {

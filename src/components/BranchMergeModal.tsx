@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FolderOpen, GitMerge, AlertCircle, X } from 'lucide-react';
+import { useI18n } from '../i18n/context';
 import type { MapTab } from '../hooks/useMindMap';
 import { generateNodeId, parseFreeMindXml } from '../parser/freemindParser';
 import type { FreeMindMap, FreeMindNode } from '../types/freemind';
@@ -56,6 +57,7 @@ export const BranchMergeModal: React.FC<BranchMergeModalProps> = ({
   onMergeFromFile,
   onClose,
 }) => {
+  const { t } = useI18n();
   const [selectedTabId, setSelectedTabId] = useState<string>('');
   const [includeSourceRoot, setIncludeSourceRoot] = useState(true);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -84,7 +86,7 @@ export const BranchMergeModal: React.FC<BranchMergeModalProps> = ({
 
   if (!isOpen || !targetNode) return null;
 
-  const targetTitle = getNodePlainText(targetNode) || '(無題ノード)';
+  const targetTitle = getNodePlainText(targetNode) || t('common.untitledNode');
 
   const handlePickElectronFile = async () => {
     setFileError(null);
@@ -131,13 +133,13 @@ export const BranchMergeModal: React.FC<BranchMergeModalProps> = ({
         <div className="modal-header">
           <div className="modal-title-group">
             <GitMerge size={19} className="modal-icon" />
-            <h3 id="branch-merge-title">別マップをここへ合流</h3>
+            <h3 id="branch-merge-title">{t('branchMerge.title')}</h3>
           </div>
           <button
             type="button"
             className="panel-close-btn"
-            aria-label="閉じる"
-            title="閉じる"
+            aria-label={t('common.close')}
+            title={t('common.close')}
             onClick={onClose}
           >
             <X size={16} />
@@ -146,20 +148,18 @@ export const BranchMergeModal: React.FC<BranchMergeModalProps> = ({
 
         <div className="modal-body branch-modal-body">
           <div className="branch-summary-card">
-            <div className="branch-summary-label">合流先の親ノード</div>
+            <div className="branch-summary-label">{t('branchMerge.summaryLabel')}</div>
             <div className="branch-summary-title">{targetTitle}</div>
           </div>
 
           <div className="merge-section">
-            <h4 className="merge-section-title">開いている別タブから合流</h4>
+            <h4 className="merge-section-title">{t('branchMerge.openTabsHeading')}</h4>
             {otherTabs.length === 0 ? (
-              <p className="merge-empty-hint">
-                他に開いているタブはありません。下のボタンからローカルファイルを直接取り込めます。
-              </p>
+              <p className="merge-empty-hint">{t('branchMerge.noOtherTabs')}</p>
             ) : (
               <div className="merge-tabs-list">
                 {otherTabs.map(tab => {
-                  const tabTitle = getNodePlainText(tab.map.root) || tab.title || '無題マップ';
+                  const tabTitle = getNodePlainText(tab.map.root) || tab.title || t('common.untitledMap');
                   const count = countSubtreeNodes(tab.map.root);
                   const isSelected = selectedTabId === tab.id;
                   return (
@@ -176,7 +176,7 @@ export const BranchMergeModal: React.FC<BranchMergeModalProps> = ({
                       <div className="merge-tab-info">
                         <strong>{tabTitle}</strong>
                         <span>
-                          {count} ノード
+                          {t('branchMerge.nodeCount', { count })}
                           {tab.filePath ? ` · ${tab.filePath.split(/[\\/]/).pop()}` : ''}
                         </span>
                       </div>
@@ -188,7 +188,7 @@ export const BranchMergeModal: React.FC<BranchMergeModalProps> = ({
           </div>
 
           <div className="merge-file-section">
-            <h4 className="merge-section-title">ローカルの .mm / .md ファイルから合流</h4>
+            <h4 className="merge-section-title">{t('branchMerge.localFileHeading')}</h4>
             <input
               ref={fileInputRef}
               type="file"
@@ -208,14 +208,14 @@ export const BranchMergeModal: React.FC<BranchMergeModalProps> = ({
               }}
             >
               <FolderOpen size={15} />
-              <span>ファイルを選択して合流…</span>
+              <span>{t('branchMerge.pickFile')}</span>
             </button>
           </div>
 
           {fileError && (
             <div className="merge-error-box" role="alert">
               <AlertCircle size={15} />
-              <span>ファイルの読み込みに失敗しました: {fileError}</span>
+              <span>{t('branchMerge.fileReadError', { error: fileError })}</span>
             </div>
           )}
 
@@ -225,17 +225,15 @@ export const BranchMergeModal: React.FC<BranchMergeModalProps> = ({
               checked={includeSourceRoot}
               onChange={e => setIncludeSourceRoot(e.target.checked)}
             />
-            <span>取り込み元のルートノードを含めて子ブランチにする</span>
+            <span>{t('branchMerge.includeRoot')}</span>
           </label>
 
-          <p className="merge-undo-note">
-            ※ 取り込み時にノードIDは自動で再採番され、Ctrl+Z で一括取り消しできます。
-          </p>
+          <p className="merge-undo-note">{t('branchMerge.undoNote')}</p>
         </div>
 
         <div className="branch-modal-footer">
           <button type="button" className="toolbar-btn secondary" onClick={onClose}>
-            キャンセル
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -244,7 +242,7 @@ export const BranchMergeModal: React.FC<BranchMergeModalProps> = ({
             onClick={() => selectedTabId && onMergeFromTab(selectedTabId, includeSourceRoot)}
           >
             <GitMerge size={14} />
-            <span>選択したタブを合流</span>
+            <span>{t('branchMerge.confirmTab')}</span>
           </button>
         </div>
       </div>

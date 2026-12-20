@@ -1,4 +1,13 @@
+import type { Locale } from '../i18n/types';
 import type { FreeMindNode } from '../types/freemind';
+import {
+  areEquivalentAttributes,
+  classifyAttributeKey,
+  detectAttributeKeyLocale,
+  parseCanonicalPriority,
+  parseCanonicalStatus,
+  translateAttributeValueForLocale,
+} from './bilingualAttributes';
 import { getDueDateUrgency } from './forestTasks';
 
 export interface QuickColorPreset {
@@ -105,6 +114,44 @@ export const QUICK_ICON_PRESETS: readonly QuickIconPreset[] = NODE_ICONS.filter(
   (ic): ic is QuickIconPreset => ic.key !== undefined
 );
 
+const QUICK_COLOR_LABELS_EN: Record<string, string> = {
+  rose: 'Important',
+  amber: 'Warning',
+  emerald: 'Done',
+  sky: 'Info',
+  violet: 'Idea',
+  slate: 'On Hold',
+};
+
+const NODE_ICON_LABELS_EN: Record<string, string> = {
+  button_ok: 'Done',
+  button_cancel: 'Cancel',
+  flag: 'Important',
+  star: 'Star',
+  idea: 'Idea',
+  launch: 'Launch',
+  help: 'Question',
+  pencil: 'Edit',
+  bookmark: 'Bookmark',
+  clanbomber: 'Forest',
+  folder: 'Folder',
+  attach: 'Attachment',
+};
+
+export function getQuickColorLabel(presetId: string, locale: Locale): string {
+  if (locale === 'en') {
+    return QUICK_COLOR_LABELS_EN[presetId] ?? presetId;
+  }
+  return QUICK_COLOR_PRESETS.find(p => p.id === presetId)?.label ?? presetId;
+}
+
+export function getNodeIconLabel(builtin: string, locale: Locale): string {
+  if (locale === 'en') {
+    return NODE_ICON_LABELS_EN[builtin] ?? builtin;
+  }
+  return NODE_ICONS.find(ic => ic.builtin === builtin)?.label ?? builtin;
+}
+
 export type AttributeTone = 'rose' | 'amber' | 'emerald' | 'sky' | 'violet' | 'slate';
 
 export interface QuickAttributeOption {
@@ -136,6 +183,30 @@ export const QUICK_ATTRIBUTE_GROUPS: readonly QuickAttributeGroup[] = [
     ],
   },
 ] as const;
+
+const QUICK_ATTRIBUTE_GROUPS_EN: readonly QuickAttributeGroup[] = [
+  {
+    name: 'Priority',
+    options: [
+      { value: 'High', tone: 'rose' },
+      { value: 'Medium', tone: 'amber' },
+      { value: 'Low', tone: 'sky' },
+    ],
+  },
+  {
+    name: 'Status',
+    options: [
+      { value: 'Todo', tone: 'slate' },
+      { value: 'In Progress', tone: 'sky' },
+      { value: 'Waiting', tone: 'amber' },
+      { value: 'Done', tone: 'emerald' },
+    ],
+  },
+] as const;
+
+export function getQuickAttributeGroups(locale: Locale): readonly QuickAttributeGroup[] {
+  return locale === 'en' ? QUICK_ATTRIBUTE_GROUPS_EN : QUICK_ATTRIBUTE_GROUPS;
+}
 
 /** Parses #RRGGBB or #RGB hex strings into 0-255 RGB channels. */
 export function parseHexRgb(hex: string): { r: number; g: number; b: number } | null {
@@ -314,13 +385,56 @@ export function clearIconsOnNodes(nodes: FreeMindNode[]): boolean {
   return changed;
 }
 
-/** Toggles or replaces a named FreeMind attribute across target nodes. */
+/** Toggles or replaces a named FreeMind attribute across target nodes (Option A bilingual aware). */
 export function toggleAttributeOnNodes(
   nodes: FreeMindNode[],
   name: string,
   value: string
 ): boolean {
   if (nodes.length === 0) return false;
+  const canonicalKind = classifyAttributeKey(name);
+
+  if (canonicalKind) {
+    const incoming = { name, value };
+    const allMatch = nodes.every(n =>
+      n.attributes.some(attr => areEquivalentAttributes(attr, incoming))
+    );
+
+    if (allMatch) {
+      for (const node of nodes) {
+        node.attributes = node.attributes.filter(
+          attr => !areEquivalentAttributes(attr, incoming)
+        );
+      }
+      return true;
+    }
+
+    for (const node of nodes) {
+      const existingIdx = node.attributes.findIndex(
+        attr => classifyAttributeKey(attr.name) === canonicalKind
+      );
+      if (existingIdx !== -1) {
+        const existingName = node.attributes[existingIdx].name;
+        const targetLocale = detectAttributeKeyLocale(existingName) ?? 'ja';
+        const targetValue = translateAttributeValueForLocale(canonicalKind, value, targetLocale);
+        const next: FreeMindNode['attributes'] = [];
+        let replaced = false;
+        for (const attr of node.attributes) {
+          if (classifyAttributeKey(attr.name) !== canonicalKind) {
+            next.push(attr);
+          } else if (!replaced) {
+            next.push({ name: existingName, value: targetValue });
+            replaced = true;
+          }
+        }
+        node.attributes = next;
+      } else {
+        node.attributes = [...node.attributes, { name, value }];
+      }
+    }
+    return true;
+  }
+
   const allMatch = nodes.every(n =>
     n.attributes.some(attr => attr.name === name && attr.value === value)
   );
@@ -355,7 +469,7 @@ export function toggleAttributeOnNodes(
   return true;
 }
 
-/** Sets or removes a named FreeMind attribute across target nodes. */
+/** Sets or removes a named FreeMind attribute across target nodes (Option A bilingual aware). */
 export function setAttributeOnNodes(
   nodes: FreeMindNode[],
   name: string,
@@ -363,9 +477,60 @@ export function setAttributeOnNodes(
 ): boolean {
   if (nodes.length === 0) return false;
   const trimmed = value === null ? '' : value.trim();
+  const canonicalKind = classifyAttributeKey(name);
   let anyChanged = false;
 
   for (const node of nodes) {
+    if (canonicalKind) {
+      const matchingIndices: number[] = [];
+      node.attributes.forEach((attr, idx) => {
+        if (classifyAttributeKey(attr.name) === canonicalKind) {
+          matchingIndices.push(idx);
+        }
+      });
+
+      if (!trimmed) {
+        if (matchingIndices.length > 0) {
+          node.attributes = node.attributes.filter(
+            attr => classifyAttributeKey(attr.name) !== canonicalKind
+          );
+          anyChanged = true;
+        }
+        continue;
+      }
+
+      const targetName =
+        matchingIndices.length > 0 ? node.attributes[matchingIndices[0]].name : name;
+      const targetLocale = detectAttributeKeyLocale(targetName) ?? 'ja';
+      const targetValue = translateAttributeValueForLocale(canonicalKind, trimmed, targetLocale);
+
+      if (
+        matchingIndices.length === 1 &&
+        node.attributes[matchingIndices[0]].name === targetName &&
+        node.attributes[matchingIndices[0]].value === targetValue
+      ) {
+        continue;
+      }
+
+      if (matchingIndices.length > 0) {
+        const next: FreeMindNode['attributes'] = [];
+        let replaced = false;
+        for (const attr of node.attributes) {
+          if (classifyAttributeKey(attr.name) !== canonicalKind) {
+            next.push(attr);
+          } else if (!replaced) {
+            next.push({ name: targetName, value: targetValue });
+            replaced = true;
+          }
+        }
+        node.attributes = next;
+      } else {
+        node.attributes = [...node.attributes, { name: targetName, value: targetValue }];
+      }
+      anyChanged = true;
+      continue;
+    }
+
     if (!trimmed) {
       const next = node.attributes.filter(attr => attr.name !== name);
       if (next.length !== node.attributes.length) {
@@ -404,18 +569,32 @@ export function setAttributeOnNodes(
   return anyChanged;
 }
 
-/** Resolves attribute tone for compact canvas tag styling. */
+/** Resolves attribute tone for compact canvas tag styling (recognizing JA and EN attributes). */
 export function getAttributeTone(name: string, value: string): AttributeTone {
-  if (name === '期限') {
+  const kind = classifyAttributeKey(name);
+  if (kind === 'dueDate') {
     const urgency = getDueDateUrgency(value, false);
     if (urgency === 'overdue') return 'rose';
     if (urgency === 'today' || urgency === 'soon') return 'amber';
     if (urgency === 'upcoming') return 'sky';
     return 'slate';
   }
-  const group = QUICK_ATTRIBUTE_GROUPS.find(g => g.name === name);
-  const option = group?.options.find(o => o.value === value);
-  return option?.tone ?? 'slate';
+  if (kind === 'priority') {
+    const canonical = parseCanonicalPriority(value);
+    if (canonical === '高') return 'rose';
+    if (canonical === '中') return 'amber';
+    if (canonical === '低') return 'sky';
+    return 'slate';
+  }
+  if (kind === 'status') {
+    const canonical = parseCanonicalStatus(value);
+    if (canonical === '未着手') return 'slate';
+    if (canonical === '進行中') return 'sky';
+    if (canonical === '確認待ち') return 'amber';
+    if (canonical === '完了') return 'emerald';
+    return 'slate';
+  }
+  return 'slate';
 }
 
 /** Extracts 0-9 digit from keyboard event independent of Alt/Shift symbol layout. */

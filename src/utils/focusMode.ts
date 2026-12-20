@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/types';
 import type { FreeMindNode } from '../types/freemind';
 
 export interface FocusBreadcrumb {
@@ -48,8 +49,10 @@ export function isNodeInsideSubtree(
  */
 export function resolveFocusedSubtree(
   root: FreeMindNode,
-  focusedNodeId: string | null
+  focusedNodeId: string | null,
+  locale: Locale = 'ja'
 ): FocusSubtreeState {
+  const untitledNode = locale === 'en' ? '(Untitled Node)' : '(無題ノード)';
   if (!focusedNodeId || focusedNodeId === root.id) {
     return {
       activeRoot: root,
@@ -72,7 +75,7 @@ export function resolveFocusedSubtree(
     isFocused: true,
     breadcrumbs: path.map(n => ({
       id: n.id,
-      text: n.text || '(無題ノード)',
+      text: n.text || untitledNode,
     })),
   };
 }

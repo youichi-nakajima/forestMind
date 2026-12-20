@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useI18n } from '../i18n/context';
 import { MapTab } from '../hooks/useMindMap';
 import { FreeMindMap, FreeMindNode } from '../types/freemind';
 import type { ScannedFileItem } from '../types/searcher';
@@ -94,7 +95,10 @@ interface GlobalSearchMatch {
   isFromFolder?: boolean;
 }
 
-function summarizeMap(map: FreeMindMap): {
+function summarizeMap(
+  map: FreeMindMap,
+  untitledBranchLabel: string
+): {
   totalNodes: number;
   maxDepth: number;
   mainBranches: string[];
@@ -113,7 +117,7 @@ function summarizeMap(map: FreeMindMap): {
   walk(map.root, 0);
   const mainBranches = map.root.children
     .slice(0, 5)
-    .map(c => getNodePlainText(c) || '(無題)');
+    .map(c => getNodePlainText(c) || untitledBranchLabel);
 
   return { totalNodes, maxDepth, mainBranches };
 }
@@ -145,6 +149,7 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
   onTrashMapFile,
   onUpdateTask,
 }) => {
+  const { t, locale } = useI18n();
   const [globalQuery, setGlobalQuery] = useState('');
   const [internalViewMode, setInternalViewMode] = useState<'cards' | 'graph' | 'tasks'>('cards');
   const viewMode = controlledViewMode ?? internalViewMode;
@@ -154,9 +159,9 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
   };
 
   const incompleteTaskCount = useMemo(() => {
-    const tasks = extractForestTasks(tabs, activeForestFolder);
+    const tasks = extractForestTasks(tabs, activeForestFolder, undefined, locale);
     return summarizeForestTasks(tasks).incomplete;
-  }, [tabs, activeForestFolder]);
+  }, [tabs, activeForestFolder, locale]);
 
   const handleOpenTask = (task: ForestTaskItem) => {
     if (task.tabId) {
@@ -228,7 +233,7 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
 
       const mainBranches = tab.map.root.children
         .slice(0, 5)
-        .map(c => getNodePlainText(c) || '(無題)');
+        .map(c => getNodePlainText(c) || t('forestOverview.untitledBranch'));
 
       return {
         tab,
@@ -238,12 +243,13 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
         linkedTabIds: Array.from(linkedTargets),
       };
     });
-  }, [tabs]);
+  }, [tabs, t]);
 
   const activeFolderCards: FolderMapSummary[] = useMemo(() => {
     if (!activeForestFolder) return [];
+    const untitledBranch = t('forestOverview.untitledBranch');
     return activeForestFolder.files.map(item => {
-      const summary = summarizeMap(item.map);
+      const summary = summarizeMap(item.map, untitledBranch);
       const title = getNodePlainText(item.map.root) || item.fileName.replace(/\.mm$/i, '');
       const openTab = item.filePath
         ? openTabByFilePath.get(normalizeWorkspacePathKey(item.filePath))
@@ -255,12 +261,13 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
         openTab,
       };
     });
-  }, [activeForestFolder, openTabByFilePath]);
+  }, [activeForestFolder, openTabByFilePath, t]);
 
   // Global search across all open tabs and active Forest Folder maps
   const globalMatches = useMemo(() => {
     if (!globalQuery.trim()) return [];
     const results: GlobalSearchMatch[] = [];
+    const untitledNode = t('common.untitledNode');
 
     for (const tab of tabs) {
       function searchNode(n: FreeMindNode, ancestors: string[]) {
@@ -270,7 +277,7 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
             tabId: tab.id,
             tabTitle: tab.map.root.text || tab.title,
             nodeId: n.id,
-            nodeText: plainText || '(無題ノード)',
+            nodeText: plainText || untitledNode,
             path: ancestors.join(' › '),
           });
         }
@@ -299,7 +306,7 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
               map: fileItem.map,
               tabTitle,
               nodeId: n.id,
-              nodeText: plainText || '(無題ノード)',
+              nodeText: plainText || untitledNode,
               path: ancestors.join(' › '),
               isFromFolder: true,
             });
@@ -313,7 +320,7 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
     }
 
     return results;
-  }, [tabs, activeForestFolder, openTabByFilePath, globalQuery]);
+  }, [tabs, activeForestFolder, openTabByFilePath, globalQuery, t]);
 
   const showWorkspaceSection =
     Boolean(onPickAndAddForestFolder) || forestFolders.length > 0 || recentFiles.length > 0;
@@ -330,12 +337,16 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
           <div className="forest-title-group">
             <Trees size={24} className="forest-icon" />
             <div>
-              <h2>forestMind 森林俯瞰ビュー (Forest View)</h2>
-              <p>複数のマインドマップを横断的に俯瞰・検索・連携します（現在 {tabs.length} マップ展開中）</p>
+              <h2>{t('forestOverview.title')}</h2>
+              <p>{t('forestOverview.subtitle', { count: tabs.length })}</p>
             </div>
           </div>
           <div className="forest-header-actions">
-            <div className="forest-view-toggle" role="tablist" aria-label="森林俯瞰ビュー切替">
+            <div
+              className="forest-view-toggle"
+              role="tablist"
+              aria-label={t('forestOverview.viewToggleAria')}
+            >
               <button
                 type="button"
                 role="tab"
@@ -344,7 +355,7 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                 onClick={() => setViewMode('cards')}
               >
                 <LayoutGrid size={14} />
-                <span>カード表示</span>
+                <span>{t('forestOverview.tabCards')}</span>
               </button>
               <button
                 type="button"
@@ -354,7 +365,7 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                 onClick={() => setViewMode('graph')}
               >
                 <Network size={14} />
-                <span>俯瞰表示</span>
+                <span>{t('forestOverview.tabGraph')}</span>
               </button>
               <button
                 type="button"
@@ -364,14 +375,14 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                 onClick={() => setViewMode('tasks')}
               >
                 <CheckSquare size={14} />
-                <span>タスク一覧</span>
+                <span>{t('forestOverview.tabTasks')}</span>
                 {incompleteTaskCount > 0 && (
                   <span className="forest-view-badge">{incompleteTaskCount}</span>
                 )}
               </button>
             </div>
             <button className="toolbar-btn secondary" onClick={onCloseOverview}>
-              マップ編集に戻る
+              {t('forestOverview.backToEditor')}
             </button>
           </div>
         </div>
@@ -410,24 +421,28 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
             className="forest-search-input"
             placeholder={
               activeForestFolder
-                ? `開いているマップ＋「${activeForestFolder.name}」からノード・ノート・属性を横断検索...`
-                : 'すべてのマインドマップからノード・ノート・属性を横断検索...'
+                ? t('forestOverview.searchPlaceholderWithFolder', {
+                    name: activeForestFolder.name,
+                  })
+                : t('forestOverview.searchPlaceholderAll')
             }
             value={globalQuery}
             onChange={e => setGlobalQuery(e.target.value)}
             autoFocus
           />
           {globalQuery && (
-            <span className="forest-search-count">{globalMatches.length} 件ヒット</span>
+            <span className="forest-search-count">
+              {t('forestOverview.searchHitCount', { count: globalMatches.length })}
+            </span>
           )}
         </div>
 
         {/* Global Search Results */}
         {globalQuery.trim() !== '' && (
           <div className="forest-search-results">
-            <h3>横断検索結果</h3>
+            <h3>{t('forestOverview.searchResultsTitle')}</h3>
             {globalMatches.length === 0 ? (
-              <p className="no-results">一致するノードが見つかりませんでした。</p>
+              <p className="no-results">{t('forestOverview.searchNoResults')}</p>
             ) : (
               <div className="search-result-grid">
                 {globalMatches.map((m, idx) => (
@@ -465,7 +480,7 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                 <div className="forest-workspace-panel-header">
                   <div className="forest-workspace-panel-title">
                     <Folder size={15} />
-                    <span>森フォルダ（ワークスペース）</span>
+                    <span>{t('forestOverview.foldersTitle')}</span>
                   </div>
                   {onPickAndAddForestFolder && (
                     <button
@@ -474,14 +489,14 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                       onClick={onPickAndAddForestFolder}
                     >
                       <Plus size={14} />
-                      <span>フォルダを登録</span>
+                      <span>{t('forestOverview.addFolder')}</span>
                     </button>
                   )}
                 </div>
 
                 {forestFolders.length === 0 ? (
                   <p className="forest-workspace-empty">
-                    よく使う .mm 保管フォルダを登録すると、1クリックで一覧表示・横断検索できます。
+                    {t('forestOverview.foldersEmpty')}
                   </p>
                 ) : (
                   <div className="forest-folders-list">
@@ -508,8 +523,10 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                             <button
                               type="button"
                               className="forest-folder-chip-action"
-                              title="このフォルダを横断検索"
-                              aria-label={`${folder.name} を横断検索`}
+                              title={t('forestOverview.searchFolderTitle')}
+                              aria-label={t('forestOverview.searchFolderAria', {
+                                name: folder.name,
+                              })}
                               onClick={() => onSearchInForestFolder(folder.folderPath)}
                             >
                               <FolderSearch size={13} />
@@ -519,8 +536,10 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                             <button
                               type="button"
                               className="forest-folder-chip-remove"
-                              title="森フォルダの登録を解除"
-                              aria-label={`${folder.name} の登録を解除`}
+                              title={t('forestOverview.removeFolderTitle')}
+                              aria-label={t('forestOverview.removeFolderAria', {
+                                name: folder.name,
+                              })}
                               onClick={() => onRemoveForestFolder(folder.folderPath)}
                             >
                               <X size={12} />
@@ -540,7 +559,7 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                 <div className="forest-workspace-panel-header">
                   <div className="forest-workspace-panel-title">
                     <Clock size={15} />
-                    <span>最近使ったファイル</span>
+                    <span>{t('forestOverview.recentFilesTitle')}</span>
                   </div>
                   {onClearRecentFiles && (
                     <button
@@ -548,7 +567,7 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                       className="recent-files-clear-btn"
                       onClick={onClearRecentFiles}
                     >
-                      クリア
+                      {t('common.clear')}
                     </button>
                   )}
                 </div>
@@ -568,8 +587,10 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                         <button
                           type="button"
                           className="forest-folder-chip-remove"
-                          title="履歴から除外"
-                          aria-label={`${entry.fileName} を履歴から除外`}
+                          title={t('forestOverview.removeRecentTitle')}
+                          aria-label={t('forestOverview.removeRecentAria', {
+                            name: entry.fileName,
+                          })}
                           onClick={() => onRemoveRecentFile(entry.filePath)}
                         >
                           <X size={12} />
@@ -589,10 +610,14 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
             <div className="forest-section-title">
               <div className="forest-folder-maps-heading">
                 <h3>
-                  📁 {activeForestFolder?.name || '森フォルダ'} 内のマップ
+                  {t('forestOverview.activeFolderHeading', {
+                    name: activeForestFolder?.name || t('forestOverview.defaultFolderName'),
+                  })}
                   {activeForestFolder && (
                     <span className="forest-folder-count-pill">
-                      {activeForestFolder.files.length} 件
+                      {t('forestOverview.folderCountPill', {
+                        count: activeForestFolder.files.length,
+                      })}
                     </span>
                   )}
                 </h3>
@@ -606,7 +631,7 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                     onClick={() => onSelectForestFolder(activeForestFolder.folderPath)}
                   >
                     <RefreshCw size={13} className={isScanningForestFolder ? 'spin' : ''} />
-                    <span>再スキャン</span>
+                    <span>{t('forestOverview.rescan')}</span>
                   </button>
                 )}
                 {activeForestFolder && onSearchInForestFolder && (
@@ -616,7 +641,7 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                     onClick={() => onSearchInForestFolder(activeForestFolder.folderPath)}
                   >
                     <FolderSearch size={14} />
-                    <span>横断検索</span>
+                    <span>{t('forestOverview.crossSearch')}</span>
                   </button>
                 )}
                 {onClearActiveForestFolder && (
@@ -626,17 +651,17 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                     onClick={onClearActiveForestFolder}
                   >
                     <X size={14} />
-                    <span>閉じる</span>
+                    <span>{t('common.close')}</span>
                   </button>
                 )}
               </div>
             </div>
 
             {isScanningForestFolder ? (
-              <p className="forest-workspace-empty">森フォルダ内の .mm ファイルを読み込み中...</p>
+              <p className="forest-workspace-empty">{t('forestOverview.folderLoading')}</p>
             ) : activeFolderCards.length === 0 ? (
               <p className="forest-workspace-empty">
-                このフォルダ配下に読み込み可能な .mm ファイルは見つかりませんでした。
+                {t('forestOverview.folderEmpty')}
               </p>
             ) : (
               <div className="forest-cards-grid">
@@ -657,13 +682,15 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                     <div className="tree-card-header">
                       <span className="tree-emoji">🌲</span>
                       <h4 className="tree-title">{title}</h4>
-                      {openTab && <span className="current-badge">開いています</span>}
+                      {openTab && (
+                        <span className="current-badge">{t('forestOverview.openBadge')}</span>
+                      )}
                       {onTrashMapFile && item.filePath && /\.mm$/i.test(item.filePath) && (
                         <button
                           type="button"
                           className="tree-card-trash-btn"
-                          title="この .mm ファイルをゴミ箱へ移動"
-                          aria-label={`${title} をゴミ箱へ移動`}
+                          title={t('forestOverview.trashTitle')}
+                          aria-label={t('forestOverview.trashAria', { title })}
                           onClick={e => {
                             e.stopPropagation();
                             onTrashMapFile({ filePath: item.filePath!, title });
@@ -680,16 +707,20 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
 
                     <div className="tree-metrics">
                       <span>
-                        <FileText size={13} /> {totalNodes} ノード
+                        <FileText size={13} />{' '}
+                        {t('forestOverview.nodeCount', { count: totalNodes })}
                       </span>
                       <span>
-                        <GitBranch size={13} /> 深さ {maxDepth} 階層
+                        <GitBranch size={13} />{' '}
+                        {t('forestOverview.maxDepth', { depth: maxDepth })}
                       </span>
                     </div>
 
                     <div className="tree-branches-preview">
                       {mainBranches.length === 0 ? (
-                        <span className="empty-branches">（子トピックなし）</span>
+                        <span className="empty-branches">
+                          {t('forestOverview.emptyBranches')}
+                        </span>
                       ) : (
                         <div className="branch-pills">
                           {mainBranches.map((b, i) => (
@@ -702,7 +733,9 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                     </div>
 
                     <div className="tree-card-action">
-                      <span>{openTab ? 'タブに切り替え' : 'このマップを開く'}</span>
+                      <span>
+                        {openTab ? t('forestOverview.switchTab') : t('forestOverview.openMap')}
+                      </span>
                       <ArrowRight size={14} />
                     </div>
                   </div>
@@ -714,10 +747,10 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
 
         {/* Forest Cards Grid */}
         <div className="forest-section-title">
-          <h3>マインドマップ一覧（開いているタブ）</h3>
+          <h3>{t('forestOverview.openTabsTitle')}</h3>
           <button className="toolbar-btn" onClick={onNewTab}>
             <Plus size={15} />
-            <span>新規マップを追加</span>
+            <span>{t('forestOverview.addNewMap')}</span>
           </button>
         </div>
 
@@ -738,13 +771,15 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                 <div className="tree-card-header">
                   <span className="tree-emoji">🌳</span>
                   <h4 className="tree-title">{title}</h4>
-                  {isCurrent && <span className="current-badge">選択中</span>}
+                  {isCurrent && (
+                    <span className="current-badge">{t('forestOverview.currentBadge')}</span>
+                  )}
                   {onTrashMapFile && tab.filePath && /\.mm$/i.test(tab.filePath) && (
                     <button
                       type="button"
                       className="tree-card-trash-btn"
-                      title="この .mm ファイルをゴミ箱へ移動"
-                      aria-label={`${title} をゴミ箱へ移動`}
+                      title={t('forestOverview.trashTitle')}
+                      aria-label={t('forestOverview.trashAria', { title })}
                       onClick={e => {
                         e.stopPropagation();
                         onTrashMapFile({ filePath: tab.filePath!, title });
@@ -757,17 +792,19 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
 
                 <div className="tree-metrics">
                   <span>
-                    <FileText size={13} /> {totalNodes} ノード
+                    <FileText size={13} />{' '}
+                    {t('forestOverview.nodeCount', { count: totalNodes })}
                   </span>
                   <span>
-                    <GitBranch size={13} /> 深さ {maxDepth} 階層
+                    <GitBranch size={13} />{' '}
+                    {t('forestOverview.maxDepth', { depth: maxDepth })}
                   </span>
                 </div>
 
                 <div className="tree-branches-preview">
-                  <div className="preview-label">主要トピック:</div>
+                  <div className="preview-label">{t('forestOverview.mainTopics')}</div>
                   {mainBranches.length === 0 ? (
-                    <span className="empty-branches">（子トピックなし）</span>
+                    <span className="empty-branches">{t('forestOverview.emptyBranches')}</span>
                   ) : (
                     <div className="branch-pills">
                       {mainBranches.map((b, i) => (
@@ -783,13 +820,13 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
                   <div className="tree-links-footer">
                     <ExternalLink size={12} />
                     <span>
-                      他マップへのリンク: {linkedTabIds.length} 件
+                      {t('forestOverview.linksFooter', { count: linkedTabIds.length })}
                     </span>
                   </div>
                 )}
 
                 <div className="tree-card-action">
-                  <span>このマップを開く</span>
+                  <span>{t('forestOverview.openMap')}</span>
                   <ArrowRight size={14} />
                 </div>
               </div>

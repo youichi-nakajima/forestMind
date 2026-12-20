@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BUILTIN_TEMPLATES } from '../data/builtinTemplates';
+import { getBuiltinTemplates } from '../data/builtinTemplates';
+import { translate, type Locale } from '../i18n';
 import { serializeFreeMindXml } from '../parser/freemindSerializer';
 import type { FreeMindMap } from '../types/freemind';
 import type {
@@ -53,6 +54,7 @@ export interface UseTemplatesOptions {
   forestFolders?: ForestFolderEntry[];
   activeForestFolderPath?: string | null;
   activeFilePath?: string;
+  locale?: Locale;
 }
 
 const EMPTY_FOREST_FOLDERS: ForestFolderEntry[] = [];
@@ -60,6 +62,7 @@ const EMPTY_FOREST_FOLDERS: ForestFolderEntry[] = [];
 export function useTemplates(options: UseTemplatesOptions = {}) {
   const forestFolders = options.forestFolders ?? EMPTY_FOREST_FOLDERS;
   const { activeForestFolderPath, activeFilePath } = options;
+  const locale: Locale = options.locale ?? 'ja';
 
   const [localTemplates, setLocalTemplates] = useState<CustomTemplateRecord[]>(() =>
     typeof window !== 'undefined' && window.electronAPI?.getCustomTemplates
@@ -140,7 +143,7 @@ export function useTemplates(options: UseTemplatesOptions = {}) {
         const res = await apiList(targetFolder.folderPath);
         if (res.ok) {
           const converted = res.files
-            .map(file => scannedFileToForestTemplate(file, targetFolder))
+            .map(file => scannedFileToForestTemplate(file, targetFolder, locale))
             .filter((t): t is MapTemplate => t !== null);
           setFolderTemplates(converted);
         } else {
@@ -153,7 +156,7 @@ export function useTemplates(options: UseTemplatesOptions = {}) {
         setIsLoadingFolderTemplates(false);
       }
     },
-    [selectedForestFolder]
+    [selectedForestFolder, locale]
   );
 
   useEffect(() => {
@@ -247,7 +250,7 @@ export function useTemplates(options: UseTemplatesOptions = {}) {
     ): Promise<{ ok: true; filePath: string; fileName: string } | { ok: false; error: string }> => {
       const apiSave = window.electronAPI?.saveForestTemplate;
       if (!apiSave) {
-        return { ok: false, error: 'デスクトップ版でのみ利用できます' };
+        return { ok: false, error: translate(locale, 'templates.desktopOnly') };
       }
 
       const resolvedGroup = resolveTemplateGroupInput({
@@ -269,7 +272,7 @@ export function useTemplates(options: UseTemplatesOptions = {}) {
           xmlContent,
         });
         if (!res.ok) {
-          return { ok: false, error: res.error || '保存に失敗しました' };
+          return { ok: false, error: res.error || translate(locale, 'templates.saveFailed') };
         }
         if (
           selectedForestFolder &&
@@ -277,7 +280,7 @@ export function useTemplates(options: UseTemplatesOptions = {}) {
             normalizeWorkspacePathKey(input.forestFolder.folderPath)
         ) {
           const converted = res.files
-            .map(file => scannedFileToForestTemplate(file, input.forestFolder))
+            .map(file => scannedFileToForestTemplate(file, input.forestFolder, locale))
             .filter((t): t is MapTemplate => t !== null);
           setFolderTemplates(converted);
         }
@@ -289,7 +292,7 @@ export function useTemplates(options: UseTemplatesOptions = {}) {
         };
       }
     },
-    [selectedForestFolder]
+    [selectedForestFolder, locale]
   );
 
   const deleteLocalTemplate = useCallback(async (templateId: string): Promise<void> => {
@@ -317,13 +320,13 @@ export function useTemplates(options: UseTemplatesOptions = {}) {
     () =>
       sortTemplatesByRecentUsage(
         [
-          ...BUILTIN_TEMPLATES,
+          ...getBuiltinTemplates(locale),
           ...folderTemplates,
-          ...localTemplates.map(customRecordToMapTemplate),
+          ...localTemplates.map(rec => customRecordToMapTemplate(rec, locale)),
         ],
         templateUsage
       ),
-    [folderTemplates, localTemplates, templateUsage]
+    [folderTemplates, localTemplates, templateUsage, locale]
   );
 
   const existingCustomGroups = useMemo(

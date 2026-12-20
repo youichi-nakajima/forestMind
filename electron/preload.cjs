@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
   getAppInfo: () => ipcRenderer.invoke('app:getInfo'),
+  getLanguageSetting: () => ipcRenderer.invoke('settings:getLanguage'),
+  setLanguageSetting: setting => ipcRenderer.invoke('settings:setLanguage', setting),
   getInitialFile: () => ipcRenderer.invoke('app:getInitialFile'),
   onOpenFile: callback => {
     const listener = (_event, payload) => callback(payload);

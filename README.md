@@ -12,6 +12,14 @@
 
 ## ✨ 主な機能
 
+### 🌐 英語・日本語バイリンガル対応 (v2.3.0)
+
+- **OS / ブラウザ言語の自動判定**: 日本語環境では日本語、それ以外の環境では英語で起動
+- **アバウト画面の言語切替**: ツールバーをすっきり保ったまま、左上の `forestMind` アバウト画面から **`Auto`** / **`English`** / **`日本語`** をいつでも切り替え可能
+- **`.mm` タスク属性の日英相互認識**: 英語（`Status` / `Priority` / `Due` + `Todo` / `In Progress` / `Waiting` / `Done`, `High` / `Medium` / `Low`）と日本語（`ステータス` / `優先度` / `期限` + `未着手` / `進行中` / `確認待ち` / `完了`, `高` / `中` / `低`）の双方を認識。既存ノードの更新時は元の属性言語を維持し、新規追加時は現在の表示言語で書き込み
+- **言語別テンプレート & 初期マップ**: 7種類の組み込みテンプレートと初回起動時マップを表示言語に合わせて自動選択（`{{weekday}}` は日本語で `日`〜`土`、英語で `Sun`〜`Sat` に展開）
+- **ネイティブダイアログ & インストーラー多言語対応**: Electron の保存確認・ゴミ箱警告・エラーダイアログおよび Windows NSIS インストーラーが言語設定・OS ロケールに対応
+
 ### 📝 マインドマップ編集
 
 - ルートを中心とした左右自動バランス配置と、ベジェ曲線によるブランチ描画
@@ -245,7 +253,8 @@ electron/
 ├── preload.cjs                 # レンダラー向け安全 IPC ブリッジ
 ├── fileSecurity.cjs            # .mm ファイルゴミ箱削除の許可パス判定・最深一致フォルダ解決
 ├── folderScanner.cjs           # ローカルフォルダ配下の .mm 再帰スキャン（_templates 除外・上限付きBFSスキャン・テンプレートスキャン）
-├── settingsStore.cjs           # 直前フォルダ・森フォルダ・最近使ったファイル・テンプレート設定/使用履歴永続化
+├── settingsStore.cjs           # 直前フォルダ・森フォルダ・最近使ったファイル・言語/テンプレート設定/使用履歴永続化
+├── i18n.cjs                    # Electron メインプロセス向け日英メッセージ辞書・ロケール解決
 ├── installer.nsh               # NSIS インストーラー設定（.mm 関連付け等）
 ├── icon.png / icon.ico         # アプリアイコン
 
@@ -285,7 +294,8 @@ src/
 ├── services/
 │   └── freeMindSearchEngine.ts # ローカルフォルダ横断検索エンジン
 ├── utils/
-│   ├── aboutInfo.ts            # アバウト画面のメタデータ・環境情報整形
+│   ├── aboutInfo.ts            # アバウト画面のメタデータ・環境情報整形・言語別ガイドURL
+│   ├── bilingualAttributes.ts  # タスク属性（ステータス/優先度/期限）の日英相互変換・正規化
 │   ├── quickStyle.ts           # クイック配色・アイコン・属性ロジック
 │   ├── nodeLinks.ts            # .mm#NODE_ID / forest:// リンク解析・生成
 │   ├── forestGraph.ts          # 樹形/季節分類・大森林レイアウト・関連ネットワーク抽出
@@ -307,10 +317,14 @@ src/
 │   ├── tabOrder.ts             # タブのピン止め・ドラッグ並び替えロジック
 │   ├── pendingNodeEdit.ts      # 新規ノード作成直後の編集 / Esc 取り消し制御
 │   └── audio.ts                # Web Audio API による効果音合成
+├── i18n/                       # ゼロ依存型安全 i18n 基盤（messages.ja.ts / messages.en.ts / I18nProvider）
 ├── types/                      # FreeMind・プレゼンテーション・検索・ワークスペース・テンプレート・IPC 型定義
 └── data/
-    ├── defaultMap.ts           # 初回起動時マップデータ
-    └── builtinTemplates.ts     # 組み込みマップテンプレート（7種）
+    ├── defaultMap.ts           # 初回起動時マップデータ（日英対応）
+    ├── builtinTemplates.ts     # 組み込みテンプレート取得（getBuiltinTemplates）
+    ├── builtinTemplates.ja.ts  # 日本語版組み込みマップテンプレート（7種）
+    ├── builtinTemplates.en.ts  # 英語版組み込みマップテンプレート（7種）
+    └── builtinTemplateHelpers.ts # テンプレート構築用共通ヘルパー
 ```
 
 各ディレクトリの `__tests__/` にユニットテストがあります。
@@ -331,7 +345,7 @@ src/
 
 ## 📖 ユーザーガイド
 
-エンドユーザー向けのインストール手順・操作ガイドは [USER_GUIDE.md](USER_GUIDE.md)（PDF 版: [USER_GUIDE.pdf](USER_GUIDE.pdf)）をご覧ください。
+エンドユーザー向けのインストール手順・操作ガイドは [USER_GUIDE.md](USER_GUIDE.md)（PDF 版: [USER_GUIDE.pdf](USER_GUIDE.pdf)）をご覧ください。英語版は [USER_GUIDE.en.md](USER_GUIDE.en.md)（PDF 版: [USER_GUIDE.en.pdf](USER_GUIDE.en.pdf)）からご覧いただけます。
 
 ## ☕ 開発支援
 

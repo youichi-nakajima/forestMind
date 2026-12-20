@@ -1,6 +1,7 @@
 import { FreeMindNode } from '../types/freemind';
+import type { Locale } from '../i18n/types';
 import { parseFreeMindXml } from '../parser/freemindParser';
-import { NODE_ICONS } from '../utils/quickStyle';
+import { getNodeIconLabel, NODE_ICONS } from '../utils/quickStyle';
 import { getNodePlainText, nodeMatchesKeyword } from '../utils/treeUtils';
 import {
   FreeMindSearchQuery,
@@ -260,13 +261,16 @@ export function executeFreeMindSearch(
 /**
  * Generate CSV with UTF-8 BOM for Excel compatibility
  */
-export function generateCsvExport(results: FreeMindSearchResult[]): string {
-  const header = ['ファイル名', 'フォルダ', '階層パス (パンくず)', 'ノードテキスト', 'アイコン', '更新日時', 'リンク'];
+export function generateCsvExport(results: FreeMindSearchResult[], locale: Locale = 'ja'): string {
+  const header =
+    locale === 'en'
+      ? ['File Name', 'Folder', 'Hierarchy Path', 'Node Text', 'Icons', 'Modified', 'Link']
+      : ['ファイル名', 'フォルダ', '階層パス (パンくず)', 'ノードテキスト', 'アイコン', '更新日時', 'リンク'];
   const rows: string[] = [header.map(escapeCsvCell).join(',')];
 
   for (const r of results) {
     const iconNames = r.icons
-      .map(id => SEARCH_ICON_MAP[id]?.label || id)
+      .map(id => (SEARCH_ICON_MAP[id] ? getNodeIconLabel(id, locale) : id))
       .join('; ');
 
     const row = [

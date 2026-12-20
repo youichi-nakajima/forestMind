@@ -49,6 +49,8 @@ interface SettingsStore {
   deleteCustomTemplate: (templateId: string) => CustomTemplateRecord[];
   getTemplateUsage: () => Record<string, number>;
   recordTemplateUsage: (templateId: string, now?: number) => Record<string, number>;
+  getLanguage: () => 'auto' | 'ja' | 'en';
+  saveLanguage: (setting: string) => 'auto' | 'ja' | 'en';
 }
 
 interface SettingsStoreModule {
@@ -300,6 +302,25 @@ describe('electron settingsStore', () => {
     expect(Object.keys(usage)).toHaveLength(200);
     expect(usage.tpl_210).toBe(210);
     expect(usage.tpl_1).toBeUndefined();
+  });
+
+  it('persists language setting, falls back to auto on invalid values, and preserves other settings', () => {
+    const validDir = path.join(tempRoot, 'maps-lang');
+    fs.mkdirSync(validDir, { recursive: true });
+
+    const store1 = createSettingsStore(settingsFile);
+    expect(store1.getLanguage()).toBe('auto');
+
+    store1.saveLastUsedDir(validDir);
+    expect(store1.saveLanguage('en')).toBe('en');
+
+    const store2 = createSettingsStore(settingsFile);
+    expect(store2.getLanguage()).toBe('en');
+    expect(store2.getLastUsedDir()).toBe(path.normalize(validDir));
+
+    expect(store2.saveLanguage('invalid')).toBe('auto');
+    expect(store2.getLanguage()).toBe('auto');
+    expect(store2.getLastUsedDir()).toBe(path.normalize(validDir));
   });
 });
 

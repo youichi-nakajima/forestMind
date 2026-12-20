@@ -11,6 +11,7 @@ import {
   findMatchingColorPreset,
   getAttributeTone,
   getDigitFromKeyboardEvent,
+  getQuickAttributeGroups,
   NODE_ICONS,
   QUICK_COLOR_PRESETS,
   QUICK_ICON_PRESETS,
@@ -196,5 +197,37 @@ describe('quickStyle utilities', () => {
     expect(getAttributeTone('期限', addDaysToLocalDate(now, 3))).toBe('amber');
     expect(getAttributeTone('期限', addDaysToLocalDate(now, 20))).toBe('sky');
     expect(getAttributeTone('期限', 'invalid')).toBe('slate');
+  });
+
+  it('supports Option A bilingual quick attribute groups, toggling, and tone detection', () => {
+    const enGroups = getQuickAttributeGroups('en');
+    expect(enGroups.map(g => g.name)).toEqual(['Priority', 'Status']);
+    expect(enGroups[1].options.map(o => o.value)).toEqual([
+      'Todo',
+      'In Progress',
+      'Waiting',
+      'Done',
+    ]);
+
+    const jaNode = makeNode('ja', 'JA');
+    jaNode.attributes = [{ name: 'ステータス', value: '進行中' }];
+
+    // Toggling English equivalent updates in place preserving Japanese key/value
+    expect(toggleAttributeOnNodes([jaNode], 'Status', 'Done')).toBe(true);
+    expect(jaNode.attributes).toEqual([{ name: 'ステータス', value: '完了' }]);
+
+    // Toggling equivalent value removes it
+    expect(toggleAttributeOnNodes([jaNode], 'Status', 'Done')).toBe(true);
+    expect(jaNode.attributes).toEqual([]);
+
+    const enNode = makeNode('en', 'EN');
+    enNode.attributes = [{ name: 'Due', value: '2026-01-01' }];
+    expect(setAttributeOnNodes([enNode], '期限', '2026-12-25')).toBe(true);
+    expect(enNode.attributes).toEqual([{ name: 'Due', value: '2026-12-25' }]);
+
+    expect(getAttributeTone('Priority', 'High')).toBe('rose');
+    expect(getAttributeTone('Status', 'In Progress')).toBe('sky');
+    expect(getAttributeTone('Status', 'Done')).toBe('emerald');
+    expect(getAttributeTone('Due', addDaysToLocalDate(new Date(), -2))).toBe('rose');
   });
 });

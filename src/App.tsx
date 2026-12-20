@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useI18n } from './i18n/context';
 import { useMindMap } from './hooks/useMindMap';
 import { usePresentationPlayback } from './hooks/usePresentationPlayback';
 import { useWorkspace } from './hooks/useWorkspace';
@@ -37,10 +38,10 @@ import {
 import { cloneMindMap, getNodePlainText, sanitizeDownloadFileName } from './utils/treeUtils';
 import {
   applyTaskPatchToNode,
-  TASK_DUE_DATE_ATTR,
   type ForestTaskItem,
   type TaskNodePatch,
 } from './utils/forestTasks';
+import { getLocalizedAttributeName } from './utils/bilingualAttributes';
 import {
   buildSplitMapFromBranch,
   computeRelativeMmLink,
@@ -64,6 +65,7 @@ import {
   applyQuickColorToNodes,
   clearColorOnNodes,
   clearIconsOnNodes,
+  getQuickColorLabel,
   QUICK_COLOR_PRESETS,
   QUICK_ICON_PRESETS,
   setAttributeOnNodes,
@@ -74,6 +76,7 @@ import {
 import { countIncomingMapLinks } from './utils/forestGraph';
 
 export const App: React.FC = () => {
+  const { locale, t } = useI18n();
   const {
     tabs,
     activeTabId,
@@ -132,7 +135,7 @@ export const App: React.FC = () => {
     openMapAndSelectNode,
     applySplitLinkToNode,
     mergeMapIntoNode,
-  } = useMindMap();
+  } = useMindMap(locale);
 
   const [zoomScale, setZoomScale] = useState(1.0);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
@@ -182,7 +185,7 @@ export const App: React.FC = () => {
     updateFileInActiveForestFolder,
     scanForestFolder,
     clearActiveForestFolder,
-  } = useWorkspace();
+  } = useWorkspace(locale);
   const {
     allTemplates,
     folderTemplates,
@@ -200,6 +203,7 @@ export const App: React.FC = () => {
     forestFolders: workspace.forestFolders,
     activeForestFolderPath: activeForestFolder?.folderPath,
     activeFilePath,
+    locale,
   });
   const [extraSelectedNodeIds, setExtraSelectedNodeIds] = useState<string[]>([]);
   const [isQuickPaletteOpen, setIsQuickPaletteOpen] = useState(false);
@@ -244,10 +248,9 @@ export const App: React.FC = () => {
     if (hasWarnedLoadFailureRef.current || storageLoadFailedTitles.length === 0) return;
     hasWarnedLoadFailureRef.current = true;
     window.alert(
-      `前回のセッションから一部のタブを復元できませんでした:\n${storageLoadFailedTitles.join('\n')}\n\n` +
-      '元のデータはブラウザ内 (localStorage の "forestmind_corrupt_tabs_backup") に退避しています。'
+      t('app.restoreFailedAlert', { titles: storageLoadFailedTitles.join('\n') })
     );
-  }, [storageLoadFailedTitles]);
+  }, [storageLoadFailedTitles, t]);
 
   // Warn when auto-save to localStorage fails (e.g. quota exceeded)
   const hasWarnedSaveFailureRef = useRef(false);
@@ -258,11 +261,8 @@ export const App: React.FC = () => {
     }
     if (hasWarnedSaveFailureRef.current) return;
     hasWarnedSaveFailureRef.current = true;
-    window.alert(
-      'ブラウザ内への自動保存に失敗しました（容量超過の可能性があります）。\n' +
-      '未保存のマップはファイルに保存し、不要なタブを閉じてください。'
-    );
-  }, [storageSaveFailed]);
+    window.alert(t('app.saveStorageFailedAlert'));
+  }, [storageSaveFailed, t]);
 
   // Toggle cinema fullscreen mode
   const handleToggleCinemaMode = useCallback(() => {
@@ -385,8 +385,8 @@ export const App: React.FC = () => {
   }, [activeTabId, stopPresentation]);
 
   const focusState = useMemo(
-    () => resolveFocusedSubtree(map.root, focusedNodeId),
-    [map.root, focusedNodeId]
+    () => resolveFocusedSubtree(map.root, focusedNodeId, locale),
+    [map.root, focusedNodeId, locale]
   );
 
   useEffect(() => {
@@ -483,12 +483,12 @@ export const App: React.FC = () => {
         }
       }
       if (copied) {
-        showToast('🔗 ノードへのリンクをコピーしました');
+        showToast(t('app.toastLinkCopied'));
       } else {
-        showToast('リンクのコピーに失敗しました');
+        showToast(t('app.toastLinkCopyFailed'));
       }
     },
-    [activeTabId, activeFilePath, showToast]
+    [activeTabId, activeFilePath, showToast, t]
   );
 
   const handleSelectLocalNode = useCallback(
@@ -496,10 +496,10 @@ export const App: React.FC = () => {
       if (findNodeInTree(map.root, nodeId)) {
         revealNodeWithinScope(nodeId);
       } else {
-        showToast('指定されたノードがマップ内に見つかりませんでした');
+        showToast(t('app.toastNodeNotFound'));
       }
     },
-    [map.root, revealNodeWithinScope, showToast]
+    [map.root, revealNodeWithinScope, showToast, t]
   );
 
   const handleNextFilterMatch = useCallback(() => {
@@ -615,9 +615,9 @@ export const App: React.FC = () => {
     const ok = await copyNode(targets);
     if (ok) {
       const count = targets?.length ?? 1;
-      showToast(count > 1 ? `📋 ${count}件のノードをコピーしました` : '📋 ノードをコピーしました');
+      showToast(count > 1 ? t('app.toastCopiedMany', { count }) : t('app.toastCopiedOne'));
     }
-  }, [copyNode, effectiveSelectedNodeIds, showToast]);
+  }, [copyNode, effectiveSelectedNodeIds, showToast, t]);
 
   const handleCut = useCallback(async () => {
     const targets = effectiveSelectedNodeIds.length > 0 ? effectiveSelectedNodeIds : undefined;
@@ -625,14 +625,16 @@ export const App: React.FC = () => {
     if (ok) {
       const nonRootCount = targets ? targets.filter(id => id !== map.root.id).length : 1;
       setExtraSelectedNodeIds([]);
-      showToast(nonRootCount > 1 ? `✂️ ${nonRootCount}件のノードをカットしました` : '✂️ ノードをカットしました');
+      showToast(
+        nonRootCount > 1 ? t('app.toastCutMany', { count: nonRootCount }) : t('app.toastCutOne')
+      );
     }
-  }, [cutNode, effectiveSelectedNodeIds, map.root.id, showToast]);
+  }, [cutNode, effectiveSelectedNodeIds, map.root.id, showToast, t]);
 
   const handlePaste = useCallback(async () => {
     const ok = await pasteNode();
-    if (ok) showToast('📋 ノードを貼り付けました');
-  }, [pasteNode, showToast]);
+    if (ok) showToast(t('app.toastPasted'));
+  }, [pasteNode, showToast, t]);
 
   const handleDuplicate = useCallback(() => {
     const targets = effectiveSelectedNodeIds.length > 0 ? effectiveSelectedNodeIds : undefined;
@@ -640,9 +642,13 @@ export const App: React.FC = () => {
     if (ok) {
       const nonRootCount = targets ? targets.filter(id => id !== map.root.id).length : 1;
       setExtraSelectedNodeIds([]);
-      showToast(nonRootCount > 1 ? `📑 ${nonRootCount}件のノードを複製しました` : '📑 ノードを複製しました');
+      showToast(
+        nonRootCount > 1
+          ? t('app.toastDuplicatedMany', { count: nonRootCount })
+          : t('app.toastDuplicatedOne')
+      );
     }
-  }, [duplicateNode, effectiveSelectedNodeIds, map.root.id, showToast]);
+  }, [duplicateNode, effectiveSelectedNodeIds, map.root.id, showToast, t]);
 
   const handleQuickColorPreset = useCallback(
     (preset: QuickColorPreset) => {
@@ -651,10 +657,10 @@ export const App: React.FC = () => {
         applyQuickColorToNodes(nodes, preset)
       );
       if (changed) {
-        showToast(`🎨 配色「${preset.label}」を切り替えました`);
+        showToast(t('app.toastColorToggled', { label: getQuickColorLabel(preset.id, locale) }));
       }
     },
-    [effectiveSelectedNodeIds, batchUpdateNodes, showToast]
+    [effectiveSelectedNodeIds, batchUpdateNodes, showToast, locale, t]
   );
 
   const handleQuickColorKey = useCallback(
@@ -670,9 +676,9 @@ export const App: React.FC = () => {
   const handleQuickClearColor = useCallback(() => {
     if (effectiveSelectedNodeIds.length === 0) return;
     if (batchUpdateNodes(effectiveSelectedNodeIds, clearColorOnNodes)) {
-      showToast('🎨 配色をクリアしました');
+      showToast(t('app.toastColorCleared'));
     }
-  }, [effectiveSelectedNodeIds, batchUpdateNodes, showToast]);
+  }, [effectiveSelectedNodeIds, batchUpdateNodes, showToast, t]);
 
   const handleQuickToggleIcon = useCallback(
     (builtin: string) => {
@@ -695,9 +701,9 @@ export const App: React.FC = () => {
   const handleQuickClearIcons = useCallback(() => {
     if (effectiveSelectedNodeIds.length === 0) return;
     if (batchUpdateNodes(effectiveSelectedNodeIds, clearIconsOnNodes)) {
-      showToast('アイコンをクリアしました');
+      showToast(t('app.toastIconsCleared'));
     }
-  }, [effectiveSelectedNodeIds, batchUpdateNodes, showToast]);
+  }, [effectiveSelectedNodeIds, batchUpdateNodes, showToast, t]);
 
   const handleQuickToggleAttribute = useCallback(
     (name: string, value: string) => {
@@ -712,14 +718,15 @@ export const App: React.FC = () => {
   const handleQuickSetDueDate = useCallback(
     (dueDate: string | null) => {
       if (effectiveSelectedNodeIds.length === 0) return;
+      const dueAttrName = getLocalizedAttributeName('dueDate', locale);
       const changed = batchUpdateNodes(effectiveSelectedNodeIds, nodes =>
-        setAttributeOnNodes(nodes, TASK_DUE_DATE_ATTR, dueDate)
+        setAttributeOnNodes(nodes, dueAttrName, dueDate)
       );
       if (changed) {
-        showToast(dueDate ? `📅 期限を ${dueDate} に設定しました` : '📅 期限をクリアしました');
+        showToast(dueDate ? t('app.toastDueSet', { date: dueDate }) : t('app.toastDueCleared'));
       }
     },
-    [effectiveSelectedNodeIds, batchUpdateNodes, showToast]
+    [effectiveSelectedNodeIds, batchUpdateNodes, showToast, locale, t]
   );
 
   // Find currently selected node object
@@ -815,7 +822,7 @@ export const App: React.FC = () => {
       focusState.isFocused ? focusState.activeRoot.text : map.root.text
     );
     exportMindMapAsSvg(exportRoot, filenameBase, isDarkMode);
-    showToast('SVG画像を書き出しました');
+    showToast(t('app.toastSvgExported'));
   };
 
   const handleExportPng = async () => {
@@ -827,9 +834,9 @@ export const App: React.FC = () => {
         focusState.isFocused ? focusState.activeRoot.text : map.root.text
       );
       await exportMindMapAsPng(exportRoot, filenameBase, isDarkMode);
-      showToast('PNG画像を書き出しました');
+      showToast(t('app.toastPngExported'));
     } catch {
-      showToast('PNGの書き出しに失敗しました');
+      showToast(t('app.toastPngFailed'));
     }
   };
 
@@ -912,11 +919,13 @@ export const App: React.FC = () => {
           if (/[\\/]_templates[\\/]/i.test(targetTab.filePath)) {
             void refreshFolderTemplates();
           }
-          showToast(`上書き保存しました: ${targetTab.filePath.split(/[\\/]/).pop()}`);
+          showToast(
+            t('app.toastOverwritten', { name: targetTab.filePath.split(/[\\/]/).pop() || '' })
+          );
           return { saved: true, filePath: targetTab.filePath };
         }
         if (res.code !== 'NOT_ALLOWED') {
-          showToast(`保存に失敗しました: ${res.error || ''}`);
+          showToast(t('app.toastSaveFailed', { error: res.error || '' }));
           return { saved: false };
         }
         // Path not authorized in this session (e.g. file missing at startup): fall back to Save As
@@ -927,7 +936,7 @@ export const App: React.FC = () => {
         ? targetTab.filePath.replace(/\.[^.\\/]+$/, '') + '.mm'
         : undefined;
       if (isNonMmFile) {
-        showToast('Markdown ファイルは上書きせず、.mm 形式で別名保存します');
+        showToast(t('app.toastMarkdownSaveAsMm'));
       }
       const res = await api.saveMmFileDialog(fallbackTitle, xml, suggestedPath);
       if (!res.canceled && res.filePath) {
@@ -936,15 +945,15 @@ export const App: React.FC = () => {
         if (/[\\/]_templates[\\/]/i.test(res.filePath)) {
           void refreshFolderTemplates();
         }
-        showToast(`保存しました: ${res.fileName || res.filePath}`);
+        showToast(t('app.toastSaved', { name: res.fileName || res.filePath }));
         return { saved: true, filePath: res.filePath };
       }
       if (res.error) {
-        showToast(`保存に失敗しました: ${res.error}`);
+        showToast(t('app.toastSaveFailed', { error: res.error }));
       }
       return { saved: false };
     },
-    [tabs, exportTabXml, markTabSaved, refreshWorkspace, refreshFolderTemplates, showToast]
+    [tabs, exportTabXml, markTabSaved, refreshWorkspace, refreshFolderTemplates, showToast, t]
   );
 
   const handleSaveCurrentFile = useCallback(async () => {
@@ -962,7 +971,7 @@ export const App: React.FC = () => {
         return;
       }
       if (targetTab?.isDirty) {
-        const tabTitle = targetTab.map.root.text || targetTab.title || '無題マップ';
+        const tabTitle = targetTab.map.root.text || targetTab.title || t('common.untitledMap');
         const api = window.electronAPI;
         if (api?.confirmUnsaved) {
           const choice = await api.confirmUnsaved(tabTitle);
@@ -972,13 +981,13 @@ export const App: React.FC = () => {
             if (!res.saved) return;
           }
         } else {
-          const ok = window.confirm(`「${tabTitle}」には未保存の変更があります。保存せずに閉じますか？`);
+          const ok = window.confirm(t('app.confirmUnsavedClose', { title: tabTitle }));
           if (!ok) return;
         }
       }
       closeTab(tabId);
     },
-    [tabs, closeTab, saveTabById]
+    [tabs, closeTab, saveTabById, t]
   );
 
   const saveTabByIdRef = useRef(saveTabById);
@@ -999,7 +1008,7 @@ export const App: React.FC = () => {
         const discardedTabIds = new Set<string>();
 
         for (const tab of dirtyTabs) {
-          const tabTitle = tab.map.root.text || tab.title || '無題マップ';
+          const tabTitle = tab.map.root.text || tab.title || t('common.untitledMap');
           const choice = await api.confirmUnsaved(tabTitle);
           if (choice === 'cancel') {
             return;
@@ -1020,7 +1029,8 @@ export const App: React.FC = () => {
           tabsRef.current,
           activeTabIdRef.current,
           savedOverrides,
-          discardedTabIds
+          discardedTabIds,
+          locale
         );
         persistTabsToStorage(
           prepared.tabs,
@@ -1033,7 +1043,7 @@ export const App: React.FC = () => {
         isClosingPromptRef.current = false;
       }
     });
-  }, [setActiveTabId]);
+  }, [setActiveTabId, t, locale]);
 
   // Web browser: warn before leaving with unsaved changes
   useEffect(() => {
@@ -1079,12 +1089,12 @@ export const App: React.FC = () => {
         openFileInTab(res.filePath, res.content, res.fileName, targetNodeId);
         setFocusedNodeId(null);
         void refreshWorkspace();
-        showToast(`マップを開きました: ${res.fileName || res.filePath}`);
+        showToast(t('app.toastOpenedMap', { name: res.fileName || res.filePath }));
       } else {
-        showToast(`リンク先を開けませんでした: ${res.resolvedPath || targetPath}`);
+        showToast(t('app.toastOpenLinkFailed', { path: res.resolvedPath || targetPath }));
       }
     },
-    [activeFilePath, openFileInTab, refreshWorkspace, showToast]
+    [activeFilePath, openFileInTab, refreshWorkspace, showToast, t]
   );
 
   const handleOpenRecentFile = useCallback(
@@ -1099,7 +1109,7 @@ export const App: React.FC = () => {
           setActiveTabId(openTab.id);
           setIsForestViewOpen(false);
         } else {
-          showToast('Web版ではローカルファイルの再読み込みに対応していないため「開く」から選択してください');
+          showToast(t('app.toastWebRecentUnsupported'));
         }
         return;
       }
@@ -1110,33 +1120,33 @@ export const App: React.FC = () => {
         setFocusedNodeId(null);
         setIsForestViewOpen(false);
         void refreshWorkspace();
-        showToast(`マップを開きました: ${res.fileName || res.filePath}`);
+        showToast(t('app.toastOpenedMap', { name: res.fileName || res.filePath }));
       } else {
         await removeRecentFile(filePath);
         const fileName = filePath.split(/[\\/]/).pop() || filePath;
-        showToast(`ファイルが見つからなかったため履歴から除外しました: ${fileName}`);
+        showToast(t('app.toastRecentMissing', { name: fileName }));
       }
     },
-    [openFileInTab, refreshWorkspace, removeRecentFile, setActiveTabId, showToast]
+    [openFileInTab, refreshWorkspace, removeRecentFile, setActiveTabId, showToast, t]
   );
 
   const handleSelectForestFolder = useCallback(
     async (folderPath: string) => {
       const res = await scanForestFolder(folderPath);
       if (!res.ok) {
-        showToast(res.error || '森フォルダの読み込みに失敗しました');
+        showToast(res.error || t('app.toastFolderLoadFailed'));
       }
     },
-    [scanForestFolder, showToast]
+    [scanForestFolder, showToast, t]
   );
 
   const handlePickAndAddForestFolder = useCallback(async () => {
     const added = await pickAndAddForestFolder();
     if (added) {
-      showToast(`🌲 森フォルダを登録しました: ${added.name}`);
+      showToast(t('app.toastFolderRegistered', { name: added.name }));
       await handleSelectForestFolder(added.folderPath);
     }
-  }, [pickAndAddForestFolder, handleSelectForestFolder, showToast]);
+  }, [pickAndAddForestFolder, handleSelectForestFolder, showToast, t]);
 
   const handleTrashMapFile = useCallback(
     async (target: { filePath: string; title: string; backlinkCount?: number }) => {
@@ -1161,7 +1171,7 @@ export const App: React.FC = () => {
             hasUnsavedChanges,
           })
         : window.confirm(
-            `「${target.title}」をゴミ箱へ移動しますか？\n\n対象ファイル: ${target.filePath}`
+            t('app.confirmTrash', { title: target.title, filePath: target.filePath })
           );
       if (!confirmed) {
         return;
@@ -1178,9 +1188,9 @@ export const App: React.FC = () => {
           if (activeForestFolder) {
             void scanForestFolder(activeForestFolder.folderPath, { silent: true });
           }
-          showToast('ファイルが見つかりませんでした（一覧を更新しました）');
+          showToast(t('app.toastTrashMissing'));
         } else {
-          showToast(`ゴミ箱への移動に失敗しました: ${res.error || ''}`);
+          showToast(t('app.toastTrashFailed', { error: res.error || '' }));
         }
         return;
       }
@@ -1215,7 +1225,7 @@ export const App: React.FC = () => {
       if (activeForestFolder) {
         void scanForestFolder(activeForestFolder.folderPath, { silent: true });
       }
-      showToast(`🗑️ 「${target.title}」をゴミ箱へ移動しました`);
+      showToast(t('app.toastTrashed', { title: target.title }));
     },
     [
       activeForestFolder,
@@ -1224,6 +1234,7 @@ export const App: React.FC = () => {
       removeTabsByFilePath,
       scanForestFolder,
       showToast,
+      t,
     ]
   );
 
@@ -1273,11 +1284,11 @@ export const App: React.FC = () => {
     async (options: { collapseToLinkNode: boolean; saveToDisk: boolean }) => {
       if (!splitTargetNode) return;
       if (splitTargetNode.id === map.root.id) {
-        showToast('ルートノード自体は株分けできません');
+        showToast(t('app.toastSplitRootError'));
         return;
       }
 
-      const branchTitle = getNodePlainText(splitTargetNode) || '株分けマップ';
+      const branchTitle = getNodePlainText(splitTargetNode) || t('app.defaultSplitTitle');
       const splitMap = buildSplitMapFromBranch(splitTargetNode, map.version || '1.0.1');
 
       if (options.saveToDisk && window.electronAPI) {
@@ -1298,7 +1309,7 @@ export const App: React.FC = () => {
         setFocusedNodeId(null);
         setSplitTargetNodeId(null);
         await refreshWorkspace();
-        showToast(`🌿 「${savedTitle}」へ株分けして保存しました`);
+        showToast(t('app.toastSplitSaved', { title: savedTitle }));
         return;
       }
 
@@ -1311,7 +1322,7 @@ export const App: React.FC = () => {
       createNewTab(splitMap, branchTitle, undefined, true, undefined, newTabId);
       setFocusedNodeId(null);
       setSplitTargetNodeId(null);
-      showToast(`🌿 「${branchTitle}」を新しいタブに株分けしました`);
+      showToast(t('app.toastSplitTab', { title: branchTitle }));
     },
     [
       splitTargetNode,
@@ -1322,6 +1333,7 @@ export const App: React.FC = () => {
       createNewTab,
       refreshWorkspace,
       showToast,
+      t,
     ]
   );
 
@@ -1330,18 +1342,18 @@ export const App: React.FC = () => {
       if (!mergeTargetNode) return;
       const sourceTab = tabs.find(t => t.id === sourceTabId);
       if (!sourceTab) {
-        showToast('合流元のタブが見つかりませんでした');
+        showToast(t('app.toastMergeTabMissing'));
         return;
       }
       const ok = mergeMapIntoNode(mergeTargetNode.id, sourceTab.map, includeSourceRoot);
       if (ok) {
         setMergeTargetNodeId(null);
-        showToast(`🪴 「${sourceTab.title}」を合流しました`);
+        showToast(t('app.toastMerged', { title: sourceTab.title }));
       } else {
-        showToast('合流するノードが見つかりませんでした');
+        showToast(t('app.toastMergeNodeMissing'));
       }
     },
-    [mergeTargetNode, tabs, mergeMapIntoNode, showToast]
+    [mergeTargetNode, tabs, mergeMapIntoNode, showToast, t]
   );
 
   const handleMergeFromFile = useCallback(
@@ -1350,12 +1362,12 @@ export const App: React.FC = () => {
       const ok = mergeMapIntoNode(mergeTargetNode.id, sourceMap, includeSourceRoot);
       if (ok) {
         setMergeTargetNodeId(null);
-        showToast(`🪴 「${sourceTitle}」を合流しました`);
+        showToast(t('app.toastMerged', { title: sourceTitle }));
       } else {
-        showToast('合流するノードが見つかりませんでした');
+        showToast(t('app.toastMergeNodeMissing'));
       }
     },
-    [mergeTargetNode, mergeMapIntoNode, showToast]
+    [mergeTargetNode, mergeMapIntoNode, showToast, t]
   );
 
   const expandedPortalNodeIds = useMemo(
@@ -1389,7 +1401,7 @@ export const App: React.FC = () => {
             targetNodeId: parsed.nodeId,
             targetTitle: parsed.tabId,
             status: 'error',
-            errorMessage: 'リンク先タブが見つかりませんでした',
+            errorMessage: t('app.portalTabNotFound'),
           });
           continue;
         }
@@ -1401,7 +1413,7 @@ export const App: React.FC = () => {
             targetNodeId: parsed.nodeId,
             targetTitle: targetTab.title,
             status: 'error',
-            errorMessage: '循環参照: 自身のノードは展開できません',
+            errorMessage: t('app.portalSelfCycle'),
           });
           continue;
         }
@@ -1433,7 +1445,7 @@ export const App: React.FC = () => {
               targetNodeId: parsed.nodeId,
               targetTitle: openTabMatch.title || fallbackTitle,
               status: 'error',
-              errorMessage: '循環参照: 自身のノードは展開できません',
+              errorMessage: t('app.portalSelfCycle'),
             });
             continue;
           }
@@ -1476,7 +1488,7 @@ export const App: React.FC = () => {
     }
 
     return result;
-  }, [expandedPortalNodeIds, map, tabs, activeTabId, activeFilePath, portalFileCache]);
+  }, [expandedPortalNodeIds, map, tabs, activeTabId, activeFilePath, portalFileCache, t]);
 
   const handleTogglePortal = useCallback(
     async (nodeId: string) => {
@@ -1519,7 +1531,7 @@ export const App: React.FC = () => {
           [pathKey]: {
             status: 'error',
             filePath: resolvedPath,
-            errorMessage: 'Web版では対象 .mm をタブで開くとポータル表示できます',
+            errorMessage: t('app.portalWebHint'),
           },
         }));
         return;
@@ -1538,7 +1550,7 @@ export const App: React.FC = () => {
             [pathKey]: {
               status: 'error',
               filePath: res.resolvedPath || resolvedPath,
-              errorMessage: `リンク先を読み込めませんでした: ${res.resolvedPath || parsed.filePath}`,
+              errorMessage: t('app.portalLoadFailed', { path: res.resolvedPath || parsed.filePath }),
             },
           }));
           return;
@@ -1563,12 +1575,14 @@ export const App: React.FC = () => {
           [pathKey]: {
             status: 'error',
             filePath: resolvedPath,
-            errorMessage: `XML解析エラー: ${err instanceof Error ? err.message : String(err)}`,
+            errorMessage: t('app.portalXmlError', {
+              error: err instanceof Error ? err.message : String(err),
+            }),
           },
         }));
       }
     },
-    [expandedPortalsByTab, activeTabId, map.root, activeFilePath]
+    [expandedPortalsByTab, activeTabId, map.root, activeFilePath, t]
   );
 
   const handleToggleForestView = useCallback(() => {
@@ -1614,10 +1628,10 @@ export const App: React.FC = () => {
 
       if (openTab) {
         const updated = updateNodeInTab(openTab.id, task.nodeId, node =>
-          applyTaskPatchToNode(node, patch)
+          applyTaskPatchToNode(node, patch, locale)
         );
         if (updated) {
-          showToast(`✅ タスク「${task.nodeText}」を更新しました`);
+          showToast(t('app.toastTaskUpdated', { title: task.nodeText }));
         }
         return updated;
       }
@@ -1626,7 +1640,7 @@ export const App: React.FC = () => {
         const clonedMap = cloneMindMap(task.mapRef);
         const targetNode = findNodeInTree(clonedMap.root, task.nodeId);
         if (!targetNode) return false;
-        const changed = applyTaskPatchToNode(targetNode, patch);
+        const changed = applyTaskPatchToNode(targetNode, patch, locale);
         if (!changed) return false;
 
         const xml = serializeFreeMindXml(clonedMap);
@@ -1634,11 +1648,11 @@ export const App: React.FC = () => {
           skipWorkspaceTracking: true,
         });
         if (!res.ok) {
-          showToast(`タスクの保存に失敗しました: ${res.error || ''}`);
+          showToast(t('app.toastTaskSaveFailed', { error: res.error || '' }));
           return false;
         }
         updateFileInActiveForestFolder(task.filePath, clonedMap, xml, res.modifiedTimeMs);
-        showToast(`💾 タスク「${task.nodeText}」を直接保存しました`);
+        showToast(t('app.toastTaskSavedDisk', { title: task.nodeText }));
         return true;
       }
 
@@ -1646,14 +1660,14 @@ export const App: React.FC = () => {
       const clonedMap = cloneMindMap(task.mapRef);
       const targetNode = findNodeInTree(clonedMap.root, task.nodeId);
       if (!targetNode) return false;
-      const changed = applyTaskPatchToNode(targetNode, patch);
+      const changed = applyTaskPatchToNode(targetNode, patch, locale);
       if (!changed) return false;
       openMapAndSelectNode(clonedMap, task.mapTitle, task.nodeId, task.filePath);
       setIsForestViewOpen(false);
-      showToast(`📝 タスク「${task.nodeText}」を更新してタブで開きました`);
+      showToast(t('app.toastTaskOpenedTab', { title: task.nodeText }));
       return true;
     },
-    [updateNodeInTab, updateFileInActiveForestFolder, openMapAndSelectNode, showToast]
+    [locale, t, updateNodeInTab, updateFileInActiveForestFolder, openMapAndSelectNode, showToast]
   );
 
   const handleOpenRelatedOverview = useCallback(
@@ -1730,6 +1744,7 @@ export const App: React.FC = () => {
       try {
         const instantiated = instantiateTemplateMap(template, {
           titleOverride: options.titleOverride,
+          locale,
         });
         if (templateGalleryState.mode === 'new-map') {
           const isBlank = template.id === 'builtin_blank';
@@ -1737,7 +1752,7 @@ export const App: React.FC = () => {
           setIsForestViewOpen(false);
           setTemplateGalleryState(null);
           void recordTemplateUsage(template.id);
-          showToast(`🧩 テンプレート「${template.name}」から新規マップを作成しました`);
+          showToast(t('app.toastTemplateCreated', { name: template.name }));
           return;
         }
 
@@ -1749,17 +1764,19 @@ export const App: React.FC = () => {
         if (ok) {
           setTemplateGalleryState(null);
           void recordTemplateUsage(template.id);
-          showToast(`🧩 テンプレート「${template.name}」を差し込みました`);
+          showToast(t('app.toastTemplateInserted', { name: template.name }));
         } else {
-          showToast('差し込み先のノードが見つかりませんでした');
+          showToast(t('app.toastTemplateTargetMissing'));
         }
       } catch (err) {
         showToast(
-          `テンプレートの適用に失敗しました: ${err instanceof Error ? err.message : String(err)}`
+          t('app.toastTemplateApplyFailed', {
+            error: err instanceof Error ? err.message : String(err),
+          })
         );
       }
     },
-    [templateGalleryState, createNewTab, mergeMapIntoNode, recordTemplateUsage, showToast]
+    [templateGalleryState, createNewTab, mergeMapIntoNode, recordTemplateUsage, showToast, t, locale]
   );
 
   const handleConfirmSaveTemplate = useCallback(
@@ -1795,9 +1812,14 @@ export const App: React.FC = () => {
           });
           if (res.ok) {
             setSaveTemplateState(null);
-            showToast(`⭐ 「${targetFolder.name}/_templates/${res.fileName}」に保存しました`);
+            showToast(
+              t('app.toastTemplateSavedFolder', {
+                folder: targetFolder.name,
+                file: res.fileName || '',
+              })
+            );
           } else {
-            showToast(`テンプレートの保存に失敗しました: ${res.error}`);
+            showToast(t('app.toastTemplateSaveFailed', { error: res.error || '' }));
           }
           return;
         }
@@ -1813,9 +1835,9 @@ export const App: React.FC = () => {
       });
       if (saved) {
         setSaveTemplateState(null);
-        showToast(`⭐ マイテンプレート「${payload.name}」を保存しました`);
+        showToast(t('app.toastTemplateSavedLocal', { name: payload.name }));
       } else {
-        showToast('テンプレートの保存に失敗しました');
+        showToast(t('app.toastTemplateSaveFailedGeneric'));
       }
     },
     [
@@ -1826,6 +1848,7 @@ export const App: React.FC = () => {
       saveTemplateToForestFolder,
       saveTemplate,
       showToast,
+      t,
     ]
   );
 
@@ -1842,15 +1865,15 @@ export const App: React.FC = () => {
         if (res.ok || res.code === 'NOT_FOUND') {
           removeTabsByFilePath(target.filePath);
           await refreshFolderTemplates();
-          showToast(`🗑️ テンプレート「${target.fileName || target.name}」をゴミ箱へ移動しました`);
+          showToast(t('app.toastTemplateTrashed', { name: target.fileName || target.name }));
         } else {
-          showToast(`テンプレートの削除に失敗しました: ${res.error || ''}`);
+          showToast(t('app.toastTemplateDeleteFailed', { error: res.error || '' }));
         }
         return;
       }
 
       await deleteTemplate(templateId);
-      showToast('🗑️ マイテンプレートを削除しました');
+      showToast(t('app.toastTemplateDeleted'));
     },
     [
       allTemplates,
@@ -1859,6 +1882,7 @@ export const App: React.FC = () => {
       refreshFolderTemplates,
       deleteTemplate,
       showToast,
+      t,
     ]
   );
 
@@ -1883,12 +1907,12 @@ export const App: React.FC = () => {
         setTemplateGalleryState(null);
         setIsForestViewOpen(false);
         void refreshWorkspace();
-        showToast(`✏️ テンプレートを開きました: ${res.fileName || template.name}`);
+        showToast(t('app.toastTemplateOpened', { name: res.fileName || template.name }));
       } else {
-        showToast(`テンプレートファイルを開けませんでした: ${res.error || ''}`);
+        showToast(t('app.toastTemplateOpenFailed', { error: res.error || '' }));
       }
     },
-    [openFileInTab, refreshWorkspace, setActiveTabId, showToast]
+    [openFileInTab, refreshWorkspace, setActiveTabId, showToast, t]
   );
 
   useEffect(() => {
@@ -1908,7 +1932,7 @@ export const App: React.FC = () => {
             setActiveTabId(target.tabId);
           }
         } else {
-          showToast('リンク先のタブが見つかりませんでした');
+          showToast(t('app.portalTabNotFound'));
         }
         return;
       }
@@ -1931,11 +1955,11 @@ export const App: React.FC = () => {
         if (window.electronAPI) {
           void handleOpenFileLink(target.filePath, target.nodeId);
         } else {
-          showToast('リンク先のタブが見つかりませんでした');
+          showToast(t('app.portalTabNotFound'));
         }
       }
     },
-    [tabs, revealAndSelectNode, setActiveTabId, handleOpenFileLink, showToast]
+    [tabs, revealAndSelectNode, setActiveTabId, handleOpenFileLink, showToast, t]
   );
 
   return (
@@ -2129,7 +2153,7 @@ export const App: React.FC = () => {
               onUpdateText={updateNodeText}
               onClearNote={nodeId => {
                 updateNodeProperties(nodeId, { noteHtml: undefined });
-                showToast('ノートを削除しました (Ctrl+Z で元に戻せます)');
+                showToast(t('app.toastNoteDeleted'));
               }}
               onToggleFold={handleToggleFoldSelection}
               onMoveNode={moveNode}
@@ -2158,7 +2182,7 @@ export const App: React.FC = () => {
                     setActiveTabId(targetTabId);
                   }
                 } else {
-                  showToast('リンク先のタブが見つかりませんでした');
+                  showToast(t('app.portalTabNotFound'));
                 }
               }}
               onOpenFileLink={window.electronAPI ? handleOpenFileLink : undefined}
@@ -2311,15 +2335,15 @@ export const App: React.FC = () => {
       {/* Shortcut & Status Footer */}
       <footer className="status-bar">
         <div className="status-hints">
-          <span className="shortcut-chip"><kbd>Tab</kbd>子ノード</span>
-          <span className="shortcut-chip"><kbd>Enter</kbd>兄弟ノード</span>
-          <span className="shortcut-chip"><kbd>Alt+↑↓</kbd>並び替え</span>
-          <span className="shortcut-chip"><kbd>Ctrl+C/V/X</kbd>コピペ/カット</span>
-          <span className="shortcut-chip"><kbd>Ctrl+D</kbd>複製</span>
-          <span className="shortcut-chip"><kbd>F2</kbd>編集</span>
-          <span className="shortcut-chip"><kbd>Space</kbd>開閉</span>
-          <span className="shortcut-chip"><kbd>Del</kbd>削除</span>
-          <span className="shortcut-chip highlight"><kbd>F5</kbd>思考再生</span>
+          <span className="shortcut-chip"><kbd>Tab</kbd>{t('app.chipChild')}</span>
+          <span className="shortcut-chip"><kbd>Enter</kbd>{t('app.chipSibling')}</span>
+          <span className="shortcut-chip"><kbd>Alt+↑↓</kbd>{t('app.chipReorder')}</span>
+          <span className="shortcut-chip"><kbd>Ctrl+C/V/X</kbd>{t('app.chipCopyPasteCut')}</span>
+          <span className="shortcut-chip"><kbd>Ctrl+D</kbd>{t('app.chipDuplicate')}</span>
+          <span className="shortcut-chip"><kbd>F2</kbd>{t('app.chipEdit')}</span>
+          <span className="shortcut-chip"><kbd>Space</kbd>{t('app.chipFold')}</span>
+          <span className="shortcut-chip"><kbd>Del</kbd>{t('app.chipDelete')}</span>
+          <span className="shortcut-chip highlight"><kbd>F5</kbd>{t('app.chipPresentation')}</span>
         </div>
       </footer>
 
@@ -2351,7 +2375,7 @@ export const App: React.FC = () => {
         onFolderScanned={refreshWorkspace}
         onRegisterForestFolder={async (folderPath, name) => {
           await addForestFolder(folderPath, name);
-          showToast(`🌲 森フォルダを登録しました: ${name}`);
+          showToast(t('app.toastFolderRegistered', { name }));
         }}
       />
 
@@ -2384,7 +2408,7 @@ export const App: React.FC = () => {
         templateUsage={templateUsage}
         targetNodeText={
           templateInsertTargetNode
-            ? getNodePlainText(templateInsertTargetNode) || '(無題ノード)'
+            ? getNodePlainText(templateInsertTargetNode) || t('common.untitledNode')
             : undefined
         }
         forestFolders={workspace.forestFolders}
@@ -2405,11 +2429,11 @@ export const App: React.FC = () => {
       {/* Save As Custom Template Modal */}
       <SaveTemplateModal
         isOpen={Boolean(saveTemplateState)}
-        mapTitle={getNodePlainText(map.root) || '無題マップ'}
+        mapTitle={getNodePlainText(map.root) || t('common.untitledMap')}
         mapNodeCount={mapNodeCount}
         selectedBranchTitle={
           saveTemplateBranchNode
-            ? getNodePlainText(saveTemplateBranchNode) || '(無題ブランチ)'
+            ? getNodePlainText(saveTemplateBranchNode) || t('common.untitledBranch')
             : null
         }
         selectedBranchNodeCount={saveTemplateBranchNodeCount}

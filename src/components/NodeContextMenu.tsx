@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n/context';
 import {
   BookmarkPlus,
   ChevronRight,
@@ -114,6 +115,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
   extraItems,
   onClose,
 }) => {
+  const { t } = useI18n();
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState(() =>
     clampMenuPosition(x, y, FALLBACK_MENU_WIDTH, FALLBACK_MENU_HEIGHT)
@@ -163,13 +165,15 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
   const allowModify = canModifySelection ?? !isTrueMapRoot;
 
   const headerLabel =
-    selectedCount > 1 ? `${selectedCount}ノード選択中` : nodeText || '(無題ノード)';
+    selectedCount > 1
+      ? t('contextMenu.multiSelected', { count: selectedCount })
+      : nodeText || t('common.untitledNode');
 
   return (
     <div
       ref={menuRef}
       role="menu"
-      aria-label="ノード操作メニュー"
+      aria-label={t('contextMenu.ariaLabel')}
       className="node-context-menu"
       style={{ left: `${position.left}px`, top: `${position.top}px` }}
       onMouseDown={e => e.stopPropagation()}
@@ -190,7 +194,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         onClick={() => runAction(onAddChild)}
       >
         <Plus size={14} className="context-menu-icon" />
-        <span className="context-menu-label">子ノードを追加</span>
+        <span className="context-menu-label">{t('contextMenu.addChild')}</span>
         <span className="context-menu-shortcut">Tab</span>
       </button>
 
@@ -202,7 +206,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         onClick={() => runAction(onAddSibling)}
       >
         <Plus size={14} className="context-menu-icon" />
-        <span className="context-menu-label">兄弟ノードを追加</span>
+        <span className="context-menu-label">{t('contextMenu.addSibling')}</span>
         <span className="context-menu-shortcut">Enter</span>
       </button>
 
@@ -213,7 +217,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         onClick={() => runAction(onEditText)}
       >
         <Pencil size={14} className="context-menu-icon" />
-        <span className="context-menu-label">テキストを編集</span>
+        <span className="context-menu-label">{t('contextMenu.editText')}</span>
         <span className="context-menu-shortcut">F2</span>
       </button>
 
@@ -226,7 +230,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         >
           <ChevronRight size={14} className="context-menu-icon" />
           <span className="context-menu-label">
-            {isFolded ? '展開する' : '折りたたむ'}
+            {isFolded ? t('contextMenu.unfold') : t('contextMenu.fold')}
           </span>
           <span className="context-menu-shortcut">Space</span>
         </button>
@@ -241,7 +245,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         onClick={() => runAction(onCopy)}
       >
         <Copy size={14} className="context-menu-icon" />
-        <span className="context-menu-label">コピー</span>
+        <span className="context-menu-label">{t('contextMenu.copy')}</span>
         <span className="context-menu-shortcut">Ctrl+C</span>
       </button>
 
@@ -253,7 +257,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         onClick={() => runAction(onCut)}
       >
         <Scissors size={14} className="context-menu-icon" />
-        <span className="context-menu-label">カット</span>
+        <span className="context-menu-label">{t('contextMenu.cut')}</span>
         <span className="context-menu-shortcut">Ctrl+X</span>
       </button>
 
@@ -264,7 +268,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         onClick={() => runAction(onPaste)}
       >
         <Clipboard size={14} className="context-menu-icon" />
-        <span className="context-menu-label">貼り付け</span>
+        <span className="context-menu-label">{t('contextMenu.paste')}</span>
         <span className="context-menu-shortcut">Ctrl+V</span>
       </button>
 
@@ -276,7 +280,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         onClick={() => runAction(onDuplicate)}
       >
         <CopyPlus size={14} className="context-menu-icon" />
-        <span className="context-menu-label">複製</span>
+        <span className="context-menu-label">{t('contextMenu.duplicate')}</span>
         <span className="context-menu-shortcut">Ctrl+D</span>
       </button>
 
@@ -287,7 +291,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         onClick={() => runAction(onCopyNodeLink)}
       >
         <Link2 size={14} className="context-menu-icon" />
-        <span className="context-menu-label">このノードへのリンクをコピー</span>
+        <span className="context-menu-label">{t('contextMenu.copyNodeLink')}</span>
       </button>
 
       <div className="context-menu-divider" role="separator" />
@@ -301,7 +305,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
       >
         <Focus size={14} className="context-menu-icon" />
         <span className="context-menu-label">
-          {isFocusedRoot ? 'フォーカスを解除' : 'このブランチにフォーカス'}
+          {isFocusedRoot ? t('contextMenu.unfocus') : t('contextMenu.focusBranch')}
         </span>
         <span className="context-menu-shortcut">
           {isFocusedRoot ? 'Esc' : 'Ctrl+Shift+F'}
@@ -315,7 +319,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         onClick={() => runAction(onOpenQuickPalette)}
       >
         <Palette size={14} className="context-menu-icon" />
-        <span className="context-menu-label">クイック装飾</span>
+        <span className="context-menu-label">{t('contextMenu.quickStyle')}</span>
         <span className="context-menu-shortcut">Q</span>
       </button>
 
@@ -326,7 +330,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         onClick={() => runAction(onOpenProperties)}
       >
         <SlidersHorizontal size={14} className="context-menu-icon" />
-        <span className="context-menu-label">プロパティを表示</span>
+        <span className="context-menu-label">{t('contextMenu.showProperties')}</span>
       </button>
 
       {(onSplitBranch || onMergeMap || onTogglePortal || onInsertTemplate || onSaveNodeAsTemplate) && (
@@ -341,7 +345,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
             >
               <Layers size={14} className="context-menu-icon" />
               <span className="context-menu-label">
-                {isPortalExpanded ? 'ポータル展開を閉じる' : 'ポータル参照を展開'}
+                {isPortalExpanded ? t('contextMenu.closePortal') : t('contextMenu.expandPortal')}
               </span>
             </button>
           )}
@@ -354,7 +358,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
               onClick={() => runAction(onSplitBranch)}
             >
               <GitFork size={14} className="context-menu-icon" />
-              <span className="context-menu-label">別マップへ株分け (.mm)…</span>
+              <span className="context-menu-label">{t('contextMenu.splitBranch')}</span>
             </button>
           )}
           {onMergeMap && (
@@ -365,7 +369,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
               onClick={() => runAction(onMergeMap)}
             >
               <GitMerge size={14} className="context-menu-icon" />
-              <span className="context-menu-label">別マップをここへ合流…</span>
+              <span className="context-menu-label">{t('contextMenu.mergeMap')}</span>
             </button>
           )}
           {onInsertTemplate && (
@@ -376,7 +380,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
               onClick={() => runAction(onInsertTemplate)}
             >
               <LayoutTemplate size={14} className="context-menu-icon" />
-              <span className="context-menu-label">テンプレートから枝を差し込む…</span>
+              <span className="context-menu-label">{t('contextMenu.insertTemplate')}</span>
             </button>
           )}
           {onSaveNodeAsTemplate && (
@@ -387,7 +391,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
               onClick={() => runAction(onSaveNodeAsTemplate)}
             >
               <BookmarkPlus size={14} className="context-menu-icon" />
-              <span className="context-menu-label">テンプレートとして保存…</span>
+              <span className="context-menu-label">{t('contextMenu.saveAsTemplate')}</span>
             </button>
           )}
         </>
@@ -424,7 +428,7 @@ export const NodeContextMenu: React.FC<NodeContextMenuProps> = ({
         onClick={() => runAction(onDelete)}
       >
         <Trash2 size={14} className="context-menu-icon" />
-        <span className="context-menu-label">削除</span>
+        <span className="context-menu-label">{t('contextMenu.delete')}</span>
         <span className="context-menu-shortcut">Del</span>
       </button>
     </div>

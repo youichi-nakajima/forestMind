@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../i18n/context';
+import type { Locale } from '../i18n';
 import type { MapTab } from '../hooks/useMindMap';
 import type { ActiveForestFolderData, RecentFileEntry } from '../types/workspace';
 import {
   buildForestGraph,
   DEFAULT_CANOPY_PALETTE,
-  SEASON_THEMES,
-  TREE_SPECIES_META,
+  getSeasonThemeInfo,
+  getTreeSpeciesMeta,
   type ForestGraphNode,
   type SeasonTheme,
 } from '../utils/forestGraph';
@@ -52,16 +54,20 @@ const SEASON_LEGEND_ORDER: SeasonTheme[] = ['spring', 'summer', 'autumn', 'winte
 const MIN_GRAPH_ZOOM = 0.25;
 const MAX_GRAPH_ZOOM = 3.5;
 
-function formatModifiedDate(ms?: number): string {
-  if (!ms || !Number.isFinite(ms)) return '更新日時データなし';
+function formatModifiedDate(
+  ms: number | undefined,
+  locale: Locale,
+  noDateLabel: string
+): string {
+  if (!ms || !Number.isFinite(ms)) return noDateLabel;
   try {
-    return new Date(ms).toLocaleDateString('ja-JP', {
+    return new Date(ms).toLocaleDateString(locale === 'en' ? 'en-US' : 'ja-JP', {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
     });
   } catch {
-    return '更新日時データなし';
+    return noDateLabel;
   }
 }
 
@@ -77,6 +83,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
   onOpenNode,
   onTrashMapFile,
 }) => {
+  const { t, locale } = useI18n();
   const [nowMs] = useState<number>(() => Date.now());
   const [useSeasonColors, setUseSeasonColors] = useState(true);
   const [internalScope, setInternalScope] = useState<'all' | 'related'>('all');
@@ -164,22 +171,26 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
   const autoDiscoveryPillText = useMemo(() => {
     const parts: string[] = [];
     if (discoveryResult.contextSource === 'forest-folder' && discoveryResult.contextFolderName) {
-      parts.push(`自動参照: ${discoveryResult.contextFolderName}`);
+      parts.push(
+        t('forestGraph.autoRefFolder', { name: discoveryResult.contextFolderName })
+      );
     } else if (
       discoveryResult.contextSource === 'same-folder' &&
       discoveryResult.contextFolderName
     ) {
-      parts.push(`同一フォルダ参照: ${discoveryResult.contextFolderName}`);
+      parts.push(
+        t('forestGraph.sameFolderRef', { name: discoveryResult.contextFolderName })
+      );
     }
     if (discoveryResult.linkedFileCount > 0) {
       parts.push(
         parts.length > 0
-          ? `＋リンク先 ${discoveryResult.linkedFileCount}件`
-          : `リンク先自動読込: ${discoveryResult.linkedFileCount}件`
+          ? t('forestGraph.linkedPlus', { count: discoveryResult.linkedFileCount })
+          : t('forestGraph.linkedStandalone', { count: discoveryResult.linkedFileCount })
       );
     }
     return parts.join(' ');
-  }, [discoveryResult]);
+  }, [discoveryResult, t]);
 
   const graph = useMemo(
     () =>
@@ -192,6 +203,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
         nowMs,
         scope,
         focusNodeId: effectiveAnchorNodeId,
+        locale,
       }),
     [
       tabs,
@@ -202,6 +214,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
       nowMs,
       scope,
       effectiveAnchorNodeId,
+      locale,
     ]
   );
 
@@ -396,14 +409,18 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
       {/* Toolbar & Legend */}
       <div className="forest-graph-toolbar">
         <div className="forest-graph-toolbar-left">
-          <div className="forest-scope-toggle" role="group" aria-label="表示範囲">
+          <div
+            className="forest-scope-toggle"
+            role="group"
+            aria-label={t('forestGraph.scopeAria')}
+          >
             <button
               type="button"
               className={`forest-scope-btn ${scope === 'all' ? 'active' : ''}`}
               aria-pressed={scope === 'all'}
               onClick={() => setScope('all')}
             >
-              森全体
+              {t('forestGraph.scopeAll')}
             </button>
             <button
               type="button"
@@ -411,7 +428,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
               aria-pressed={scope === 'related'}
               onClick={() => setScope('related')}
             >
-              関連のみ
+              {t('forestGraph.scopeRelated')}
             </button>
           </div>
 
@@ -423,8 +440,8 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
                 <button
                   type="button"
                   className="forest-active-folder-clear"
-                  title="森フォルダの読み込みを解除"
-                  aria-label="森フォルダの読み込みを解除"
+                  title={t('forestGraph.clearFolderTitle')}
+                  aria-label={t('forestGraph.clearFolderTitle')}
                   onClick={onClearActiveForestFolder}
                 >
                   <X size={12} />
@@ -435,7 +452,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
 
           {isDiscoveringRelated ? (
             <div className="forest-discovery-loading-pill" role="status">
-              <span>関連マップを探索中…</span>
+              <span>{t('forestGraph.discovering')}</span>
             </div>
           ) : (
             !activeForestFolder &&
@@ -444,7 +461,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
                 className="forest-auto-discovery-pill"
                 title={
                   discoveryResult.contextFolderPath ||
-                  'リンク先の .mm ファイルを自動で読み込んでいます'
+                  t('forestGraph.autoLoadTooltip')
                 }
               >
                 <Folder size={13} />
@@ -457,16 +474,23 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
             type="button"
             className={`forest-season-toggle-btn ${useSeasonColors ? 'active' : ''}`}
             onClick={() => setUseSeasonColors(prev => !prev)}
-            title="更新時期を季節カラー（新緑・深緑・黄葉・深紅）で表示します"
+            title={t('forestGraph.seasonToggleTitle')}
           >
             <Palette size={14} />
-            <span>季節カラー: {useSeasonColors ? 'ON' : 'OFF'}</span>
+            <span>
+              {t('forestGraph.seasonToggleLabel', {
+                state: useSeasonColors ? 'ON' : 'OFF',
+              })}
+            </span>
           </button>
 
           {useSeasonColors ? (
-            <div className="forest-graph-legend" aria-label="季節カラー凡例">
+            <div
+              className="forest-graph-legend"
+              aria-label={t('forestGraph.seasonLegendAria')}
+            >
               {SEASON_LEGEND_ORDER.map(sKey => {
-                const info = SEASON_THEMES[sKey];
+                const info = getSeasonThemeInfo(sKey, locale);
                 return (
                   <span key={sKey} className="forest-legend-chip">
                     <span
@@ -480,7 +504,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
             </div>
           ) : (
             <span className="forest-graph-hint">
-              樹形アイコンはノード数・階層の深さに応じた 6 種類で表示中
+              {t('forestGraph.speciesHint')}
             </span>
           )}
         </div>
@@ -489,8 +513,8 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
           <button
             type="button"
             className="forest-graph-icon-btn"
-            aria-label="グラフを縮小"
-            title="縮小"
+            aria-label={t('forestGraph.zoomOutAria')}
+            title={t('forestGraph.zoomOutTitle')}
             onClick={() => handleStepZoom(0.85)}
           >
             <ZoomOut size={14} />
@@ -499,8 +523,8 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
           <button
             type="button"
             className="forest-graph-icon-btn"
-            aria-label="グラフを拡大"
-            title="拡大"
+            aria-label={t('forestGraph.zoomInAria')}
+            title={t('forestGraph.zoomInTitle')}
             onClick={() => handleStepZoom(1.18)}
           >
             <ZoomIn size={14} />
@@ -508,8 +532,8 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
           <button
             type="button"
             className="forest-graph-icon-btn"
-            aria-label="グラフ全体を表示"
-            title="全体表示にリセット"
+            aria-label={t('forestGraph.resetAria')}
+            title={t('forestGraph.resetTitle')}
             onClick={handleResetCamera}
           >
             <Maximize2 size={14} />
@@ -517,8 +541,12 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
           <button
             type="button"
             className="forest-graph-icon-btn"
-            aria-label={isInspectorOpen ? '詳細パネルを閉じる' : '詳細パネルを開く'}
-            title="詳細パネルを切り替え"
+            aria-label={
+              isInspectorOpen
+                ? t('forestGraph.hideInspectorAria')
+                : t('forestGraph.showInspectorAria')
+            }
+            title={t('forestGraph.toggleInspectorTitle')}
             onClick={() => setIsInspectorOpen(prev => !prev)}
           >
             {isInspectorOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
@@ -527,11 +555,19 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
             type="button"
             className={`forest-fullscreen-btn ${isFullscreen ? 'active' : ''}`}
             aria-pressed={isFullscreen}
-            title={isFullscreen ? 'フルスクリーンを終了 (Esc)' : 'フルスクリーン表示 (F)'}
+            title={
+              isFullscreen
+                ? t('forestGraph.exitFullscreenTitle')
+                : t('forestGraph.enterFullscreenTitle')
+            }
             onClick={() => setIsFullscreen(prev => !prev)}
           >
             {isFullscreen ? <Minimize size={14} /> : <Maximize size={14} />}
-            <span>{isFullscreen ? '終了' : 'フルスクリーン'}</span>
+            <span>
+              {isFullscreen
+                ? t('forestGraph.exitFullscreen')
+                : t('forestGraph.enterFullscreen')}
+            </span>
           </button>
         </div>
       </div>
@@ -580,7 +616,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
         >
           {graph.nodes.length === 0 ? (
             <div className="forest-graph-empty">
-              表示するマインドマップがありません。
+              {t('forestGraph.empty')}
             </div>
           ) : (
             <svg
@@ -589,7 +625,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
               viewBox={`${graph.bounds.minX} ${graph.bounds.minY} ${viewWidth} ${viewHeight}`}
               preserveAspectRatio="xMidYMid meet"
               role="img"
-              aria-label="森林俯瞰表示"
+              aria-label={t('forestGraph.svgAria')}
             >
               <defs>
                 <marker
@@ -707,7 +743,11 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
                         transform={`translate(${node.x}, ${node.y})`}
                         role="button"
                         tabIndex={0}
-                        aria-label={`${node.title} (${TREE_SPECIES_META[node.species].label}, ${node.totalNodes}ノード)`}
+                        aria-label={t('forestGraph.nodeAria', {
+                          title: node.title,
+                          species: getTreeSpeciesMeta(node.species, locale).label,
+                          count: node.totalNodes,
+                        })}
                         className={`forest-graph-node ${isSelected ? 'selected' : ''} ${
                           node.isActiveTab ? 'active-tab' : ''
                         } ${isDimmed ? 'dimmed' : ''}`}
@@ -785,7 +825,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
 
         {/* Right-side Inspector Panel */}
         {isInspectorOpen && selectedNode && (
-          <aside className="forest-graph-inspector" aria-label="選択中マップの詳細">
+          <aside className="forest-graph-inspector" aria-label={t('forestGraph.inspectorAria')}>
             <div className="inspector-hero">
               <ForestTreeIcon
                 species={selectedNode.species}
@@ -804,14 +844,14 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
               <div className="inspector-title-block">
                 <div className="inspector-source-badge">
                   {selectedNode.isActiveTab
-                    ? '現在編集中のタブ'
+                    ? t('forestGraph.sourceCurrentTab')
                     : selectedNode.isOpenTab
-                      ? '開いているタブ'
+                      ? t('forestGraph.sourceOpenTab')
                       : selectedNode.sourceKind === 'linked-file'
-                        ? 'リンク先の .mm（自動読込）'
+                        ? t('forestGraph.sourceLinkedFile')
                         : selectedNode.sourceKind === 'same-folder'
-                          ? '同一フォルダ内の .mm（自動参照）'
-                          : '森フォルダ内の .mm'}
+                          ? t('forestGraph.sourceSameFolder')
+                          : t('forestGraph.sourceForestFolder')}
                 </div>
                 <h4 className="inspector-title">{selectedNode.title}</h4>
               </div>
@@ -820,37 +860,46 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
             <div className="inspector-badges">
               <span
                 className="inspector-pill"
-                title={TREE_SPECIES_META[selectedNode.species].description}
+                title={getTreeSpeciesMeta(selectedNode.species, locale).description}
               >
-                🌳 樹種: {TREE_SPECIES_META[selectedNode.species].label}
+                {t('forestGraph.speciesPill', {
+                  label: getTreeSpeciesMeta(selectedNode.species, locale).label,
+                })}
               </span>
               <span className="inspector-pill">
-                <Calendar size={12} /> {selectedNode.seasonInfo.label}
+                <Calendar size={12} />{' '}
+                {getSeasonThemeInfo(selectedNode.seasonInfo.season, locale).label}
               </span>
             </div>
 
             <div className="inspector-stats-grid">
               <div className="inspector-stat">
                 <FileText size={13} />
-                <span>{selectedNode.totalNodes} ノード</span>
+                <span>{t('forestGraph.nodeCount', { count: selectedNode.totalNodes })}</span>
               </div>
               <div className="inspector-stat">
                 <GitBranch size={13} />
-                <span>深さ {selectedNode.maxDepth} 階層</span>
+                <span>{t('forestGraph.maxDepth', { depth: selectedNode.maxDepth })}</span>
               </div>
             </div>
             <div className="inspector-modified">
-              最終更新: {formatModifiedDate(selectedNode.lastModifiedMs)}
+              {t('forestGraph.lastModified', {
+                date: formatModifiedDate(
+                  selectedNode.lastModifiedMs,
+                  locale,
+                  t('forestGraph.noModifiedDate')
+                ),
+              })}
             </div>
             {scope === 'related' && graph.nodes.length === 1 && !isDiscoveringRelated && (
               <div className="inspector-scope-note">
-                リンクされている他マップがないため、このマップのみ表示中です。
+                {t('forestGraph.singleRelatedNote')}
               </div>
             )}
 
             {selectedNode.mainBranches.length > 0 && (
               <div className="inspector-section">
-                <div className="inspector-section-label">主要トピック</div>
+                <div className="inspector-section-label">{t('forestGraph.mainTopics')}</div>
                 <div className="branch-pills">
                   {selectedNode.mainBranches.map((branch, idx) => (
                     <span key={idx} className="branch-pill">
@@ -863,10 +912,11 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
 
             <div className="inspector-section">
               <div className="inspector-section-label">
-                <ExternalLink size={12} /> 発リンク (参照先 {selectedNode.outgoingIds.length})
+                <ExternalLink size={12} />{' '}
+                {t('forestGraph.outgoingLinks', { count: selectedNode.outgoingIds.length })}
               </div>
               {selectedNode.outgoingIds.length === 0 ? (
-                <p className="inspector-empty">他マップへのリンクはありません</p>
+                <p className="inspector-empty">{t('forestGraph.outgoingEmpty')}</p>
               ) : (
                 <div className="inspector-link-list">
                   {selectedNode.outgoingIds.map(targetId => {
@@ -889,10 +939,11 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
 
             <div className="inspector-section">
               <div className="inspector-section-label">
-                <ArrowLeftRight size={12} /> バックリンク (参照元 {selectedNode.incomingIds.length})
+                <ArrowLeftRight size={12} />{' '}
+                {t('forestGraph.incomingLinks', { count: selectedNode.incomingIds.length })}
               </div>
               {selectedNode.incomingIds.length === 0 ? (
-                <p className="inspector-empty">このマップを参照しているマップはありません</p>
+                <p className="inspector-empty">{t('forestGraph.incomingEmpty')}</p>
               ) : (
                 <div className="inspector-link-list">
                   {selectedNode.incomingIds.map(srcId => {
@@ -919,7 +970,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
                 className="toolbar-btn inspector-open-btn"
                 onClick={() => onOpenNode(selectedNode)}
               >
-                <span>このマップを開く</span>
+                <span>{t('forestGraph.openMap')}</span>
                 <ArrowRight size={14} />
               </button>
               {onTrashMapFile &&
@@ -938,7 +989,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
                   }
                 >
                   <Trash2 size={14} />
-                  <span>ゴミ箱へ移動</span>
+                  <span>{t('forestGraph.moveToTrash')}</span>
                 </button>
               )}
             </div>

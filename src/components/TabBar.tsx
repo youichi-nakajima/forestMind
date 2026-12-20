@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MapTab } from '../hooks/useMindMap';
+import { useI18n } from '../i18n/context';
 import { Plus, X, FileSpreadsheet, Trees, Pin, Network, Trash2 } from 'lucide-react';
 
 interface TabBarProps {
@@ -29,6 +30,7 @@ export const TabBar: React.FC<TabBarProps> = ({
   onOpenTabRelatedOverview,
   onTrashMapFile,
 }) => {
+  const { t } = useI18n();
   const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
   const [dropIndicator, setDropIndicator] = useState<{
     tabId: string;
@@ -82,11 +84,11 @@ export const TabBar: React.FC<TabBarProps> = ({
         <button
           type="button"
           className={`forest-view-toggle-btn ${isForestViewOpen ? 'active' : ''}`}
-          title="全マップの森林俯瞰ビュー・横断検索を表示"
+          title={t('tabBar.forestViewTitle')}
           onClick={onToggleForestView}
         >
           <Trees size={13} />
-          <span>森林ビュー</span>
+          <span>{t('tabBar.forestView')}</span>
         </button>
       )}
       <div
@@ -99,7 +101,7 @@ export const TabBar: React.FC<TabBarProps> = ({
       >
         {tabs.map((tab, idx) => {
           const isActive = tab.id === activeTabId && !isForestViewOpen;
-          const title = tab.map.root.text || tab.title || '無題マップ';
+          const title = tab.map.root.text || tab.title || t('common.untitledMap');
           const isDirty = Boolean(tab.isDirty);
           const isPinned = Boolean(tab.isPinned);
           const isDragging = draggingTabId === tab.id;
@@ -182,8 +184,8 @@ export const TabBar: React.FC<TabBarProps> = ({
                   type="button"
                   className={`tab-pin-btn ${isPinned ? 'pinned' : ''}`}
                   draggable={false}
-                  title={isPinned ? 'クリックでピン止めを解除' : 'クリックでタブをピン止め（固定）'}
-                  aria-label={isPinned ? 'ピン止め解除' : 'タブをピン止め'}
+                  title={isPinned ? t('tabBar.unpinTitle') : t('tabBar.pinTitle')}
+                  aria-label={isPinned ? t('tabBar.unpinAria') : t('tabBar.pinAria')}
                   onClick={e => {
                     e.stopPropagation();
                     onTogglePinTab?.(tab.id);
@@ -198,11 +200,18 @@ export const TabBar: React.FC<TabBarProps> = ({
                     </>
                   )}
                 </button>
-                <span className="tab-title" title={isDirty ? `${title} (未保存)` : title}>
+                <span
+                  className="tab-title"
+                  title={isDirty ? t('tabBar.unsavedTitleSuffix', { title }) : title}
+                >
                   {title}
                 </span>
                 {isDirty && (
-                  <span className="tab-dirty" title="未保存の変更があります" aria-label="未保存">
+                  <span
+                    className="tab-dirty"
+                    title={t('tabBar.unsavedTooltip')}
+                    aria-label={t('tabBar.unsavedAria')}
+                  >
                     *
                   </span>
                 )}
@@ -211,7 +220,7 @@ export const TabBar: React.FC<TabBarProps> = ({
                     type="button"
                     className="tab-close-btn"
                     draggable={false}
-                    title="タブを閉じる"
+                    title={t('tabBar.closeTab')}
                     onClick={e => {
                       e.stopPropagation();
                       onCloseTab(tab.id);
@@ -230,7 +239,7 @@ export const TabBar: React.FC<TabBarProps> = ({
       </div>
       <button
         className="tab-new-btn"
-        title="新しいマインドマップを作成 (Ctrl+Shift+N)"
+        title={t('toolbar.newMapTitle')}
         onClick={onNewTab}
       >
         <Plus size={14} />
@@ -241,7 +250,7 @@ export const TabBar: React.FC<TabBarProps> = ({
           ref={menuRef}
           className="node-context-menu tab-context-menu"
           role="menu"
-          aria-label="タブ操作メニュー"
+          aria-label={t('tabBar.menuAria')}
           style={{
             left:
               typeof window !== 'undefined'
@@ -254,7 +263,7 @@ export const TabBar: React.FC<TabBarProps> = ({
           }}
         >
           <div className="context-menu-header">
-            {contextMenuTab.map.root.text || contextMenuTab.title || '無題マップ'}
+            {contextMenuTab.map.root.text || contextMenuTab.title || t('common.untitledMap')}
           </div>
           {onTogglePinTab && (
             <button
@@ -268,7 +277,7 @@ export const TabBar: React.FC<TabBarProps> = ({
             >
               <Pin size={14} className="context-menu-icon" />
               <span className="context-menu-label">
-                {contextMenuTab.isPinned ? 'ピン止めを解除' : 'タブをピン止め'}
+                {contextMenuTab.isPinned ? t('tabBar.unpinMenu') : t('tabBar.pinMenu')}
               </span>
             </button>
           )}
@@ -283,7 +292,7 @@ export const TabBar: React.FC<TabBarProps> = ({
               }}
             >
               <Network size={14} className="context-menu-icon" />
-              <span className="context-menu-label">このマップの関連を俯瞰表示</span>
+              <span className="context-menu-label">{t('tabBar.relatedOverviewMenu')}</span>
             </button>
           )}
           <button
@@ -297,7 +306,7 @@ export const TabBar: React.FC<TabBarProps> = ({
             }}
           >
             <X size={14} className="context-menu-icon" />
-            <span className="context-menu-label">タブを閉じる</span>
+            <span className="context-menu-label">{t('tabBar.closeTab')}</span>
           </button>
           {onTrashMapFile &&
             contextMenuTab.filePath &&
@@ -310,7 +319,7 @@ export const TabBar: React.FC<TabBarProps> = ({
                   className="context-menu-item danger"
                   onClick={() => {
                     const targetTitle =
-                      contextMenuTab.map.root.text || contextMenuTab.title || '無題マップ';
+                      contextMenuTab.map.root.text || contextMenuTab.title || t('common.untitledMap');
                     setContextMenu(null);
                     onTrashMapFile({
                       filePath: contextMenuTab.filePath!,
@@ -319,7 +328,7 @@ export const TabBar: React.FC<TabBarProps> = ({
                   }}
                 >
                   <Trash2 size={14} className="context-menu-icon" />
-                  <span className="context-menu-label">ファイルをゴミ箱へ移動</span>
+                  <span className="context-menu-label">{t('tabBar.trashFileMenu')}</span>
                 </button>
               </>
             )}

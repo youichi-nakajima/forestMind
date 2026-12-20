@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, BookmarkPlus, Folder, Info, X } from 'lucide-react';
+import { useI18n } from '../i18n/context';
 import {
+  getTemplateCategoryLabel,
   PRESET_TEMPLATE_CATEGORIES,
-  TEMPLATE_CATEGORY_LABELS,
   TEMPLATE_EMOJI_CHOICES,
   type TemplateCategory,
 } from '../types/template';
@@ -51,6 +52,7 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
   onConfirmSave,
   onClose,
 }) => {
+  const { t, locale } = useI18n();
   const canSaveBranch = Boolean(selectedBranchTitle);
   const hasForestFolders = forestFolders.length > 0;
   const resolvedInitialScope: 'map' | 'branch' =
@@ -66,7 +68,7 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
   const [name, setName] = useState(() =>
     resolvedInitialScope === 'branch' && selectedBranchTitle
       ? selectedBranchTitle
-      : mapTitle || 'マイテンプレート'
+      : mapTitle || t('saveTemplate.defaultName')
   );
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState('⭐');
@@ -85,7 +87,7 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
     setName(
       initialScope === 'branch' && selectedBranchTitle
         ? selectedBranchTitle
-        : mapTitle || 'マイテンプレート'
+        : mapTitle || t('saveTemplate.defaultName')
     );
     setDescription('');
     setIcon('⭐');
@@ -172,13 +174,13 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
         <div className="modal-header">
           <div className="modal-title-group">
             <BookmarkPlus size={19} className="modal-icon" />
-            <h3 id="save-template-title">マイテンプレートとして保存</h3>
+            <h3 id="save-template-title">{t('saveTemplate.title')}</h3>
           </div>
           <button
             type="button"
             className="panel-close-btn"
-            aria-label="閉じる"
-            title="閉じる"
+            aria-label={t('common.close')}
+            title={t('common.close')}
             onClick={onClose}
           >
             <X size={16} />
@@ -189,7 +191,7 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
           <div className="modal-body branch-modal-body">
             {canSaveBranch && (
               <div className="template-form-group">
-                <span className="template-option-label">保存範囲</span>
+                <span className="template-option-label">{t('saveTemplate.scopeLabel')}</span>
                 <div className="branch-option-list">
                   <label
                     className={`branch-option-item ${scope === 'map' ? 'selected' : ''}`}
@@ -201,9 +203,10 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
                       onChange={() => handleScopeChange('map')}
                     />
                     <div>
-                      <strong>マップ全体</strong>
+                      <strong>{t('saveTemplate.scopeMap')}</strong>
                       <p>
-                        {mapTitle || '無題マップ'} · {mapNodeCount} ノード
+                        {mapTitle || t('common.untitledMap')} ·{' '}
+                        {t('saveTemplate.nodeCount', { count: mapNodeCount })}
                       </p>
                     </div>
                   </label>
@@ -217,9 +220,10 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
                       onChange={() => handleScopeChange('branch')}
                     />
                     <div>
-                      <strong>選択中のブランチのみ</strong>
+                      <strong>{t('saveTemplate.scopeBranch')}</strong>
                       <p>
-                        {selectedBranchTitle} · {selectedBranchNodeCount} ノード
+                        {selectedBranchTitle} ·{' '}
+                        {t('saveTemplate.nodeCount', { count: selectedBranchNodeCount })}
                       </p>
                     </div>
                   </label>
@@ -229,7 +233,9 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
 
             {hasForestFolders && (
               <div className="template-form-group">
-                <span className="template-option-label">保存先</span>
+                <span className="template-option-label">
+                  {t('saveTemplate.destinationLabel')}
+                </span>
                 <div className="branch-option-list">
                   <label
                     className={`branch-option-item ${
@@ -243,10 +249,8 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
                       onChange={() => setDestination('forest-folder')}
                     />
                     <div className="template-dest-content">
-                      <strong>森フォルダに .mm ファイルとして保存（同期対応）</strong>
-                      <p>
-                        通常の .mm ファイルとして保存されるため、クラウド同期・Git 共有や直接編集が可能です。
-                      </p>
+                      <strong>{t('saveTemplate.destForestTitle')}</strong>
+                      <p>{t('saveTemplate.destForestDesc')}</p>
                       {destination === 'forest-folder' && (
                         <div
                           className="template-save-folder-details"
@@ -255,7 +259,7 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
                           {forestFolders.length > 1 && (
                             <select
                               className="template-forest-select"
-                              aria-label="保存先の森フォルダ"
+                              aria-label={t('saveTemplate.destForestSelectAria')}
                               value={targetFolder?.folderPath || ''}
                               onChange={e => setSelectedFolderPath(e.target.value)}
                             >
@@ -287,8 +291,8 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
                       onChange={() => setDestination('local')}
                     />
                     <div>
-                      <strong>アプリ内に保存（この PC のみ）</strong>
-                      <p>森フォルダに依存せず、アプリ設定内に保存します。</p>
+                      <strong>{t('saveTemplate.destLocalTitle')}</strong>
+                      <p>{t('saveTemplate.destLocalDesc')}</p>
                     </div>
                   </label>
                 </div>
@@ -297,13 +301,13 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
 
             <div className="template-form-group">
               <label htmlFor="save-template-name" className="template-option-label">
-                テンプレート名（必須）
+                {t('saveTemplate.nameLabel')}
               </label>
               <input
                 id="save-template-name"
                 type="text"
                 className="template-title-input"
-                placeholder="例: 週次定例アジェンダ"
+                placeholder={t('saveTemplate.namePlaceholder')}
                 value={name}
                 onChange={e => setName(e.target.value)}
                 autoFocus
@@ -311,14 +315,18 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
               {willOverwrite && (
                 <div className="template-overwrite-warn" role="status">
                   <AlertTriangle size={13} />
-                  <span>同名のテンプレートファイルが存在するため上書き保存されます</span>
+                  <span>{t('saveTemplate.overwriteWarn')}</span>
                 </div>
               )}
             </div>
 
             <div className="template-form-group">
-              <span className="template-option-label">グループ（任意）</span>
-              <div className="template-group-chips" role="group" aria-label="テンプレートグループ">
+              <span className="template-option-label">{t('saveTemplate.groupLabel')}</span>
+              <div
+                className="template-group-chips"
+                role="group"
+                aria-label={t('saveTemplate.groupAria')}
+              >
                 <button
                   type="button"
                   className={`template-group-chip ${
@@ -329,7 +337,7 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
                     setCustomGroupInput('');
                   }}
                 >
-                  指定なし
+                  {t('saveTemplate.groupNone')}
                 </button>
                 {PRESET_TEMPLATE_CATEGORIES.map(cat => (
                   <button
@@ -343,7 +351,7 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
                       setCustomGroupInput('');
                     }}
                   >
-                    {TEMPLATE_CATEGORY_LABELS[cat]}
+                    {getTemplateCategoryLabel(cat, locale)}
                   </button>
                 ))}
                 {existingCustomGroups.map(groupName => (
@@ -366,7 +374,7 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
                 id="save-template-group"
                 type="text"
                 className="template-title-input"
-                placeholder="または新しいグループ名を入力（例: 日報・週次）"
+                placeholder={t('saveTemplate.groupPlaceholder')}
                 value={customGroupInput}
                 onChange={e => {
                   setCustomGroupInput(e.target.value);
@@ -379,21 +387,25 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
 
             <div className="template-form-group">
               <label htmlFor="save-template-desc" className="template-option-label">
-                説明（任意）
+                {t('saveTemplate.descLabel')}
               </label>
               <textarea
                 id="save-template-desc"
                 rows={2}
                 className="template-desc-textarea"
-                placeholder="どんな用途で使うテンプレートかメモを残せます"
+                placeholder={t('saveTemplate.descPlaceholder')}
                 value={description}
                 onChange={e => setDescription(e.target.value)}
               />
             </div>
 
             <div className="template-form-group">
-              <span className="template-option-label">アイコン</span>
-              <div className="template-emoji-grid" role="radiogroup" aria-label="テンプレートアイコン">
+              <span className="template-option-label">{t('saveTemplate.iconLabel')}</span>
+              <div
+                className="template-emoji-grid"
+                role="radiogroup"
+                aria-label={t('saveTemplate.iconAria')}
+              >
                 {TEMPLATE_EMOJI_CHOICES.map(emoji => (
                   <button
                     key={emoji}
@@ -411,12 +423,18 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
             <div className="branch-modal-note template-placeholder-hint">
               <Info size={15} />
               <div>
-                ノード本文や属性値に <code>{'{{date}}'}</code>・<code>{'{{datetime}}'}</code>・
-                <code>{'{{weekday}}'}</code>・<code>{'{{title}}'}</code> を書いておくと、作成／差し込み時に自動で展開されます。
+                {t('saveTemplate.placeholderHintPrefix')}
+                <code>{'{{date}}'}</code> · <code>{'{{datetime}}'}</code> ·{' '}
+                <code>{'{{weekday}}'}</code> · <code>{'{{title}}'}</code>
+                {t('saveTemplate.placeholderHintSuffix')}
               </div>
               {!hasForestFolders && (
                 <div className="template-hint-sub">
-                  ※ 森フォルダを登録すると、各森フォルダ内の <code>_templates/</code> に <code>.mm</code> ファイルとして同期保存できます。
+                  {t('saveTemplate.noForestHintPrefix')}
+                  <code>_templates/</code>
+                  {t('saveTemplate.noForestHintMiddle')}
+                  <code>.mm</code>
+                  {t('saveTemplate.noForestHintSuffix')}
                 </div>
               )}
             </div>
@@ -424,7 +442,7 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
 
           <div className="branch-modal-footer">
             <button type="button" className="toolbar-btn secondary" onClick={onClose}>
-              キャンセル
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -432,7 +450,7 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
               disabled={!trimmedName}
             >
               <BookmarkPlus size={14} />
-              <span>テンプレートを保存</span>
+              <span>{t('saveTemplate.submitBtn')}</span>
             </button>
           </div>
         </form>

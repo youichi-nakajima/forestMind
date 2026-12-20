@@ -2,11 +2,31 @@
 
 # forestMind 🌲
 
+[![Web デモ](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-10b981?style=for-the-badge&logo=github)](https://youichi-nakajima.github.io/forestMind/)
+[![Windows 版ダウンロード](https://img.shields.io/badge/Download-Windows%20v2.3.0-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge)](LICENSE)
+
 **FreeMind 1.0.1 互換**のモダンなマインドマップエディタです。Web ブラウザおよび **Electron デスクトップアプリ**として動作し、複数のマップを「森（Forest）」として横断的に管理・検索・リンクできるほか、思考の成長過程を音とアニメーションで再生する**思考再生（プレゼンテーション）機能**を備えています。
 
+- **[🚀 Web デモを試す](https://youichi-nakajima.github.io/forestMind/)** — インストール不要・ブラウザ上でそのまま動作（OS 言語に合わせ日英自動切替）
+- **[📦 Windows 版ダウンロード (v2.3.0)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS インストーラー（`.mm` 関連付け対応）＆ポータブル版
 - React 19 + TypeScript + Vite 製（Electron による Windows デスクトップアプリ化にも対応）
 - Web 版はサーバー不要で `localStorage` に自動保存、デスクトップ版はローカル `.mm` ファイルを直接読み書き可能
 - 既存の FreeMind / Freeplane の `.mm` ファイルをそのまま読み書き可能（`.mm` ファイル関連付け対応）
+
+### ▶️ 思考再生プレゼン デモ（`F5` + ダークモード + スポットライト）
+
+![思考再生プレゼンテーション デモ](docs/screenshots/thought-replay-demo.gif)
+
+### 📸 スクリーンショット
+
+| マインドマップ編集（ライトモード） | 森林俯瞰表示（6種樹形・季節カラー） |
+| --- | --- |
+| ![マインドマップ編集画面](docs/screenshots/editor-en.png) | ![森林俯瞰グラフ](docs/screenshots/forest-graph-en.png) |
+
+| 森横断タスク一覧・カンバンボード |
+| --- |
+| ![森横断タスク一覧・カンバンボード](docs/screenshots/forest-tasks-en.png) |
 
 ---
 

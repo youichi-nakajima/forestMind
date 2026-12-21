@@ -53,12 +53,15 @@ interface ForestOverviewProps {
   recentFiles?: RecentFileEntry[];
   forestFolders?: ForestFolderEntry[];
   activeForestFolder?: ActiveForestFolderData | null;
+  scannedForestFolders?: ActiveForestFolderData[];
   isScanningForestFolder?: boolean;
+  isScanningAllForestFolders?: boolean;
   onOpenRecentFile?: (filePath: string) => void;
   onRemoveRecentFile?: (filePath: string) => void;
   onClearRecentFiles?: () => void;
   onPickAndAddForestFolder?: () => void;
   onSelectForestFolder?: (folderPath: string) => void;
+  onRescanAllForestFolders?: () => void;
   onRemoveForestFolder?: (folderPath: string) => void;
   onSearchInForestFolder?: (folderPath: string) => void;
   onClearActiveForestFolder?: () => void;
@@ -136,12 +139,15 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
   recentFiles = [],
   forestFolders = [],
   activeForestFolder = null,
+  scannedForestFolders = [],
   isScanningForestFolder = false,
+  isScanningAllForestFolders = false,
   onOpenRecentFile,
   onRemoveRecentFile,
   onClearRecentFiles,
   onPickAndAddForestFolder,
   onSelectForestFolder,
+  onRescanAllForestFolders,
   onRemoveForestFolder,
   onSearchInForestFolder,
   onClearActiveForestFolder,
@@ -158,10 +164,15 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
     onViewModeChange?.(mode);
   };
 
+  const taskForestFolders = useMemo(
+    () => (activeForestFolder ? [activeForestFolder] : scannedForestFolders),
+    [activeForestFolder, scannedForestFolders]
+  );
+
   const incompleteTaskCount = useMemo(() => {
-    const tasks = extractForestTasks(tabs, activeForestFolder, undefined, locale);
+    const tasks = extractForestTasks(tabs, taskForestFolders, undefined, locale);
     return summarizeForestTasks(tasks).incomplete;
-  }, [tabs, activeForestFolder, locale]);
+  }, [tabs, taskForestFolders, locale]);
 
   const handleOpenTask = (task: ForestTaskItem) => {
     if (task.tabId) {
@@ -404,9 +415,12 @@ export const ForestOverview: React.FC<ForestOverviewProps> = ({
           <ForestTasksView
             tabs={tabs}
             activeForestFolder={activeForestFolder}
+            scannedForestFolders={scannedForestFolders}
             forestFolders={forestFolders}
             isScanningForestFolder={isScanningForestFolder}
+            isScanningAllForestFolders={isScanningAllForestFolders}
             onSelectForestFolder={onSelectForestFolder}
+            onRescanAllForestFolders={onRescanAllForestFolders}
             onClearActiveForestFolder={onClearActiveForestFolder}
             onOpenTask={handleOpenTask}
             onUpdateTask={onUpdateTask}

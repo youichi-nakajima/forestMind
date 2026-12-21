@@ -242,4 +242,192 @@ describe('ForestTasksView', () => {
       { status: '進行中' }
     );
   });
+
+  it('auto-aggregates scannedForestFolders when activeForestFolder is null and switches scope', async () => {
+    const folderAMap: FreeMindMap = {
+      version: '1.0.1',
+      root: {
+        id: 'FA_ROOT',
+        text: 'Folder A Map',
+        icons: [],
+        attributes: [],
+        arrowLinks: [],
+        hooks: [],
+        children: [
+          {
+            id: 'FA_TASK',
+            text: 'Folder A Task',
+            icons: [],
+            attributes: [{ name: 'ステータス', value: '未着手' }],
+            arrowLinks: [],
+            hooks: [],
+            children: [],
+          },
+        ],
+      },
+    };
+    const folderBMap: FreeMindMap = {
+      version: '1.0.1',
+      root: {
+        id: 'FB_ROOT',
+        text: 'Folder B Map',
+        icons: [],
+        attributes: [],
+        arrowLinks: [],
+        hooks: [],
+        children: [
+          {
+            id: 'FB_TASK',
+            text: 'Folder B Task',
+            icons: [],
+            attributes: [{ name: 'ステータス', value: '進行中' }],
+            arrowLinks: [],
+            hooks: [],
+            children: [],
+          },
+        ],
+      },
+    };
+
+    const onSelectForestFolder = vi.fn();
+    const onClearActiveForestFolder = vi.fn();
+    const onRescanAllForestFolders = vi.fn();
+
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(
+        <ForestTasksView
+          tabs={baseTabs}
+          activeForestFolder={null}
+          forestFolders={[
+            { folderPath: 'C:\\forestA', name: 'forestA', addedAt: 1 },
+            { folderPath: 'C:\\forestB', name: 'forestB', addedAt: 2 },
+          ]}
+          scannedForestFolders={[
+            {
+              folderPath: 'C:\\forestA',
+              name: 'forestA',
+              scannedAt: 10,
+              source: 'forest-folder',
+              files: [
+                {
+                  filePath: 'C:\\forestA\\a.mm',
+                  fileName: 'a.mm',
+                  relativePath: '.',
+                  map: folderAMap,
+                  fileSize: 50,
+                },
+              ],
+            },
+            {
+              folderPath: 'C:\\forestB',
+              name: 'forestB',
+              scannedAt: 20,
+              source: 'forest-folder',
+              files: [
+                {
+                  filePath: 'C:\\forestB\\b.mm',
+                  fileName: 'b.mm',
+                  relativePath: '.',
+                  map: folderBMap,
+                  fileSize: 50,
+                },
+              ],
+            },
+          ]}
+          onSelectForestFolder={onSelectForestFolder}
+          onClearActiveForestFolder={onClearActiveForestFolder}
+          onRescanAllForestFolders={onRescanAllForestFolders}
+          onOpenTask={vi.fn()}
+        />
+      );
+    });
+
+    // All tabs + both scanned folders visible by default
+    expect(container.querySelectorAll('.forest-task-row')).toHaveLength(4);
+    expect(container.textContent).toContain('Folder A Task');
+    expect(container.textContent).toContain('Folder B Task');
+
+    const rescanBtn = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="森フォルダを再スキャン"]'
+    );
+    expect(rescanBtn).not.toBeNull();
+    await act(async () => {
+      rescanBtn?.click();
+    });
+    expect(onRescanAllForestFolders).toHaveBeenCalledTimes(1);
+
+    const folderSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="森フォルダを選択"]'
+    );
+    expect(folderSelect?.value).toBe('__all__');
+
+    // Switch to a single registered folder
+    await act(async () => {
+      if (folderSelect) {
+        folderSelect.value = 'C:\\forestA';
+        folderSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    expect(onSelectForestFolder).toHaveBeenCalledWith('C:\\forestA');
+
+    // Switch to open tabs only
+    await act(async () => {
+      if (folderSelect) {
+        folderSelect.value = '__tabs_only__';
+        folderSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    expect(container.querySelectorAll('.forest-task-row')).toHaveLength(2);
+    expect(container.textContent).not.toContain('Folder A Task');
+    expect(container.textContent).not.toContain('Folder B Task');
+
+    // Switch back to all folders
+    await act(async () => {
+      if (folderSelect) {
+        folderSelect.value = '__all__';
+        folderSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    expect(onClearActiveForestFolder).toHaveBeenCalledTimes(1);
+    expect(container.querySelectorAll('.forest-task-row')).toHaveLength(4);
+  });
+
+  it('shows scanning state instead of empty state when scanning with zero loaded tasks', async () => {
+    const emptyTabs: MapTab[] = [
+      {
+        id: 'tab_empty',
+        title: 'Empty',
+        map: {
+          version: '1.0.1',
+          root: {
+            id: 'EMPTY_ROOT',
+            text: 'Empty',
+            icons: [],
+            attributes: [],
+            arrowLinks: [],
+            hooks: [],
+            children: [],
+          },
+        },
+        past: [],
+        future: [],
+        selectedNodeId: 'EMPTY_ROOT',
+      },
+    ];
+
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(
+        <ForestTasksView
+          tabs={emptyTabs}
+          isScanningAllForestFolders={true}
+          onOpenTask={vi.fn()}
+        />
+      );
+    });
+
+    expect(container.textContent).toContain('森フォルダを読み込み中...');
+    expect(container.textContent).not.toContain('集計対象のタスクがまだありません');
+  });
 });

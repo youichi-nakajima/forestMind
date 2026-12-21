@@ -688,4 +688,95 @@ describe('ForestOverview', () => {
       window.electronAPI = prevElectronAPI;
     }
   });
+
+  it('reflects scannedForestFolders incomplete tasks in header badge and renders them immediately', async () => {
+    const openMap = makeMap('OPEN_ROOT', 'Open Map', 'Normal Child');
+    const diskMap: FreeMindMap = {
+      version: '1.0.1',
+      root: {
+        id: 'DISK_ROOT',
+        text: 'Disk Roadmap',
+        icons: [],
+        attributes: [],
+        arrowLinks: [],
+        hooks: [],
+        children: [
+          {
+            id: 'DISK_TASK_1',
+            text: 'Auto Scanned Task',
+            icons: [],
+            attributes: [
+              { name: 'ステータス', value: '未着手' },
+              { name: '優先度', value: '高' },
+            ],
+            arrowLinks: [],
+            hooks: [],
+            children: [],
+          },
+          {
+            id: 'DISK_TASK_2',
+            text: 'Auto Scanned Done',
+            icons: [{ builtin: 'button_ok' }],
+            attributes: [{ name: 'ステータス', value: '完了' }],
+            arrowLinks: [],
+            hooks: [],
+            children: [],
+          },
+        ],
+      },
+    };
+
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(
+        <ForestOverview
+          tabs={[
+            {
+              id: 'tab_open',
+              title: 'Open Map',
+              map: openMap,
+              past: [],
+              future: [],
+              selectedNodeId: 'OPEN_ROOT',
+            },
+          ]}
+          activeTabId="tab_open"
+          activeForestFolder={null}
+          forestFolders={[{ folderPath: 'C:\\forest', name: 'forest', addedAt: 1 }]}
+          scannedForestFolders={[
+            {
+              folderPath: 'C:\\forest',
+              name: 'forest',
+              scannedAt: 100,
+              source: 'forest-folder',
+              files: [
+                {
+                  filePath: 'C:\\forest\\roadmap.mm',
+                  fileName: 'roadmap.mm',
+                  relativePath: '.',
+                  map: diskMap,
+                  fileSize: 100,
+                },
+              ],
+            },
+          ]}
+          onSelectTabAndNode={vi.fn()}
+          onNewTab={vi.fn()}
+          onCloseOverview={vi.fn()}
+        />
+      );
+    });
+
+    const tasksTabBtn = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.forest-view-toggle-btn')
+    ).find(b => b.textContent?.includes('タスク一覧'));
+    expect(tasksTabBtn?.querySelector('.forest-view-badge')?.textContent).toBe('1');
+
+    await act(async () => {
+      tasksTabBtn?.click();
+    });
+
+    expect(container.textContent).toContain('Auto Scanned Task');
+    expect(container.textContent).toContain('Auto Scanned Done');
+  });
 });

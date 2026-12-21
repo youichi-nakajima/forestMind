@@ -25,6 +25,7 @@ import {
   type TaskViewDisplayMode,
 } from '../utils/forestTasks';
 import { NODE_ICONS } from '../utils/quickStyle';
+import { normalizeWorkspacePathKey } from '../utils/workspaceStorage';
 import {
   AlertTriangle,
   ArrowRight,
@@ -45,22 +46,31 @@ import {
 interface ForestTasksViewProps {
   tabs: MapTab[];
   activeForestFolder?: ActiveForestFolderData | null;
+  scannedForestFolders?: ActiveForestFolderData[];
   forestFolders?: ForestFolderEntry[];
   isScanningForestFolder?: boolean;
+  isScanningAllForestFolders?: boolean;
   onSelectForestFolder?: (folderPath: string) => void;
+  onRescanAllForestFolders?: () => void;
   onClearActiveForestFolder?: () => void;
   onOpenTask: (task: ForestTaskItem) => void;
   onUpdateTask?: (task: ForestTaskItem, patch: TaskNodePatch) => Promise<boolean> | boolean;
 }
+
+const SCOPE_ALL_FOLDERS = '__all__';
+const SCOPE_TABS_ONLY = '__tabs_only__';
 
 const ICON_EMOJI_MAP = new Map(NODE_ICONS.map(ic => [ic.builtin, ic.emoji]));
 
 export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
   tabs,
   activeForestFolder = null,
+  scannedForestFolders = [],
   forestFolders = [],
   isScanningForestFolder = false,
+  isScanningAllForestFolders = false,
   onSelectForestFolder,
+  onRescanAllForestFolders,
   onClearActiveForestFolder,
   onOpenTask,
   onUpdateTask,
@@ -68,13 +78,22 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
   const { t, locale } = useI18n();
   const [displayMode, setDisplayMode] = useState<TaskViewDisplayMode>('list');
   const [filter, setFilter] = useState<ForestTaskFilter>(EMPTY_FOREST_TASK_FILTER);
+  const [folderScopeMode, setFolderScopeMode] = useState<'auto' | 'tabs-only'>('auto');
   const [draggingTaskKey, setDraggingTaskKey] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<TaskStatusValue | null>(null);
   const [updatingTaskKey, setUpdatingTaskKey] = useState<string | null>(null);
 
+  const effectiveTaskFolders = useMemo<readonly ActiveForestFolderData[]>(() => {
+    if (folderScopeMode === 'tabs-only') return [];
+    if (activeForestFolder) return [activeForestFolder];
+    return scannedForestFolders;
+  }, [folderScopeMode, activeForestFolder, scannedForestFolders]);
+
+  const isScanningAnyFolder = isScanningForestFolder || isScanningAllForestFolders;
+
   const allTasks = useMemo(
-    () => extractForestTasks(tabs, activeForestFolder, undefined, locale),
-    [tabs, activeForestFolder, locale]
+    () => extractForestTasks(tabs, effectiveTaskFolders, undefined, locale),
+    [tabs, effectiveTaskFolders, locale]
   );
 
   const summary = useMemo(() => summarizeForestTasks(allTasks), [allTasks]);
@@ -409,7 +428,73 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
             <option value="map">{t('forestTasks.sortMap')}</option>
           </select>
 
-          {activeForestFolder ? (
+          {forestFolders.length > 0 ? (
+            <div className="forest-tasks-folder-control">
+              <select
+                className="forest-tasks-select"
+                aria-label={t('forestTasks.selectFolderAria')}
+                value={
+                  folderScopeMode === 'tabs-only'
+                    ? SCOPE_TABS_ONLY
+                    : activeForestFolder
+                      ? activeForestFolder.folderPath
+                      : SCOPE_ALL_FOLDERS
+                }
+                disabled={isScanningForestFolder}
+                onChange={e => {
+                  const val = e.target.value;
+                  if (val === SCOPE_TABS_ONLY) {
+                    setFolderScopeMode('tabs-only');
+                  } else if (val === SCOPE_ALL_FOLDERS) {
+                    setFolderScopeMode('auto');
+                    onClearActiveForestFolder?.();
+                  } else {
+                    setFolderScopeMode('auto');
+                    onSelectForestFolder?.(val);
+                  }
+                }}
+              >
+                <option value={SCOPE_ALL_FOLDERS}>
+                  {t('forestTasks.allFoldersOption', { count: forestFolders.length })}
+                </option>
+                {forestFolders.map(folder => (
+                  <option key={folder.folderPath} value={folder.folderPath}>
+                    📁 {folder.name}
+                  </option>
+                ))}
+                {activeForestFolder &&
+                  !forestFolders.some(
+                    f =>
+                      normalizeWorkspacePathKey(f.folderPath) ===
+                      normalizeWorkspacePathKey(activeForestFolder.folderPath)
+                  ) && (
+                    <option value={activeForestFolder.folderPath}>
+                      📁 {activeForestFolder.name}
+                    </option>
+                  )}
+                <option value={SCOPE_TABS_ONLY}>{t('forestTasks.openTabsOnlyOption')}</option>
+              </select>
+              {folderScopeMode !== 'tabs-only' &&
+                (activeForestFolder ? onSelectForestFolder : onRescanAllForestFolders) && (
+                  <button
+                    type="button"
+                    className="forest-tasks-rescan-btn"
+                    aria-label={t('forestTasks.rescanFolderAria')}
+                    title={t('forestTasks.rescanFolderAria')}
+                    disabled={isScanningAnyFolder}
+                    onClick={() => {
+                      if (activeForestFolder) {
+                        onSelectForestFolder?.(activeForestFolder.folderPath);
+                      } else {
+                        onRescanAllForestFolders?.();
+                      }
+                    }}
+                  >
+                    <RefreshCw size={13} className={isScanningAnyFolder ? 'spin' : ''} />
+                  </button>
+                )}
+            </div>
+          ) : activeForestFolder ? (
             <div className="forest-active-folder-pill">
               <Folder size={13} />
               <span>{t('forestTasks.activeFolderPill', { name: activeForestFolder.name })}</span>
@@ -437,26 +522,62 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
                 </button>
               )}
             </div>
-          ) : (
-            forestFolders.length > 0 &&
-            onSelectForestFolder && (
-              <select
-                className="forest-tasks-select"
-                aria-label={t('forestTasks.selectFolderAria')}
-                value=""
-                disabled={isScanningForestFolder}
-                onChange={e => {
-                  if (e.target.value) onSelectForestFolder(e.target.value);
-                }}
+          ) : scannedForestFolders.length > 0 ? (
+            folderScopeMode === 'auto' ? (
+              <div className="forest-auto-discovery-pill">
+                <Folder size={13} />
+                <span>
+                  {scannedForestFolders.length === 1
+                    ? scannedForestFolders[0].source === 'same-folder'
+                      ? t('forestTasks.autoSameFolderPill', {
+                          name: scannedForestFolders[0].name,
+                        })
+                      : t('forestTasks.activeFolderPill', {
+                          name: scannedForestFolders[0].name,
+                        })
+                    : t('forestTasks.autoMultipleFoldersPill', {
+                        count: scannedForestFolders.length,
+                      })}
+                </span>
+                {onRescanAllForestFolders && (
+                  <button
+                    type="button"
+                    className="forest-folder-chip-action"
+                    aria-label={t('forestTasks.rescanFolderAria')}
+                    title={t('forestTasks.rescanFolderAria')}
+                    disabled={isScanningAnyFolder}
+                    onClick={onRescanAllForestFolders}
+                  >
+                    <RefreshCw size={12} className={isScanningAnyFolder ? 'spin' : ''} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="forest-folder-chip-remove"
+                  aria-label={t('forestTasks.openTabsOnlyOption')}
+                  title={t('forestTasks.openTabsOnlyOption')}
+                  onClick={() => setFolderScopeMode('tabs-only')}
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="forest-tasks-toggle-btn"
+                onClick={() => setFolderScopeMode('auto')}
               >
-                <option value="">{t('forestTasks.loadFolderPlaceholder')}</option>
-                {forestFolders.map(folder => (
-                  <option key={folder.folderPath} value={folder.folderPath}>
-                    📁 {folder.name}
-                  </option>
-                ))}
-              </select>
+                <Folder size={13} />
+                <span>{t('forestTasks.openTabsOnlyOption')}</span>
+              </button>
             )
+          ) : null}
+
+          {isScanningAnyFolder && (
+            <span className="forest-discovery-loading-pill" role="status" aria-live="polite">
+              <RefreshCw size={12} className="spin" />
+              <span>{t('forestTasks.scanningFolders')}</span>
+            </span>
           )}
 
           {hasActiveFilters && (
@@ -475,7 +596,12 @@ export const ForestTasksView: React.FC<ForestTasksViewProps> = ({
 
       {/* Main Content */}
       <div className="forest-tasks-body">
-        {allTasks.length === 0 ? (
+        {allTasks.length === 0 && isScanningAnyFolder ? (
+          <div className="forest-tasks-empty" role="status" aria-live="polite">
+            <RefreshCw size={28} className="spin" />
+            <h4>{t('forestTasks.scanningFolders')}</h4>
+          </div>
+        ) : allTasks.length === 0 ? (
           <div className="forest-tasks-empty">
             <CheckSquare size={32} />
             <h4>{t('forestTasks.emptyTitle')}</h4>

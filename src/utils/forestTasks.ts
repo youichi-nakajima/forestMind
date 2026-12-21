@@ -211,17 +211,18 @@ function getAttrByKind(
   return undefined;
 }
 
-/** Extracts attribute-tagged tasks from open tabs and the active Forest Folder (tab wins on collision). */
+/** Extracts attribute-tagged tasks from open tabs and one or more Forest Folders (tab wins on collision; duplicate paths across folders are skipped). */
 export function extractForestTasks(
   tabs: MapTab[],
-  activeForestFolder: ActiveForestFolderData | null,
+  forestFolders: ActiveForestFolderData | readonly ActiveForestFolderData[] | null,
   todayDate: Date = new Date(),
   locale: Locale = 'ja'
 ): ForestTaskItem[] {
   const untitledNode = locale === 'en' ? '(Untitled Node)' : '(無題ノード)';
   const untitledMap = locale === 'en' ? 'Untitled Map' : '無題マップ';
   const items: ForestTaskItem[] = [];
-  const openTabPathKeys = new Set<string>();
+  const seenPathKeys = new Set<string>();
+  const seenVirtualFolderKeys = new Set<string>();
 
   const collectMapTasks = (opts: {
     source: 'tab' | 'folder';
@@ -288,7 +289,7 @@ export function extractForestTasks(
 
   for (const tab of tabs) {
     if (tab.filePath) {
-      openTabPathKeys.add(normalizeWorkspacePathKey(tab.filePath));
+      seenPathKeys.add(normalizeWorkspacePathKey(tab.filePath));
     }
     const mapTitle = getNodePlainText(tab.map.root) || tab.title || untitledMap;
     collectMapTasks({
@@ -302,11 +303,28 @@ export function extractForestTasks(
     });
   }
 
-  if (activeForestFolder) {
-    for (const fileItem of activeForestFolder.files) {
-      if (fileItem.filePath && openTabPathKeys.has(normalizeWorkspacePathKey(fileItem.filePath))) {
-        continue;
+  const folderList: readonly ActiveForestFolderData[] = !forestFolders
+    ? []
+    : Array.isArray(forestFolders)
+      ? forestFolders
+      : [forestFolders];
+
+  for (const folder of folderList) {
+    for (const fileItem of folder.files) {
+      if (fileItem.filePath) {
+        const normalizedPath = normalizeWorkspacePathKey(fileItem.filePath);
+        if (seenPathKeys.has(normalizedPath)) {
+          continue;
+        }
+        seenPathKeys.add(normalizedPath);
+      } else {
+        const virtualKey = `${folder.folderPath}::${fileItem.relativePath}/${fileItem.fileName}`;
+        if (seenVirtualFolderKeys.has(virtualKey)) {
+          continue;
+        }
+        seenVirtualFolderKeys.add(virtualKey);
       }
+
       const mapTitle =
         getNodePlainText(fileItem.map.root) || fileItem.fileName.replace(/\.mm$/i, '') || untitledMap;
       const pathKey = fileItem.filePath

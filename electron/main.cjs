@@ -662,7 +662,7 @@ app.whenReady().then(() => {
     return settingsStore?.removeForestFolder(folderPath) || { recentFiles: [], forestFolders: [] };
   });
 
-  ipcMain.handle('workspace:scanFolderByPath', async (_event, folderPath) => {
+  ipcMain.handle('workspace:scanFolderByPath', async (_event, folderPath, options) => {
     if (typeof folderPath !== 'string' || !folderPath.trim()) {
       return { ok: false, code: 'NOT_ALLOWED', error: tr('error.invalidFolderPath') };
     }
@@ -694,7 +694,10 @@ app.whenReady().then(() => {
       for (const file of result.files) {
         allowWriteIfMm(file.filePath);
       }
-      const state = settingsStore?.saveLastScannedFolder(resolved) || currentState;
+      const skipLastScannedUpdate = Boolean(options?.skipLastScannedUpdate);
+      const state = skipLastScannedUpdate
+        ? currentState
+        : settingsStore?.saveLastScannedFolder(resolved) || currentState;
       return { ok: true, result, state };
     } catch (err) {
       return {

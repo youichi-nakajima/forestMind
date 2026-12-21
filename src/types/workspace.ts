@@ -26,4 +26,5 @@ export interface ActiveForestFolderData {
   name: string;
   files: ScannedFileItem[];
   scannedAt: number;
+  source?: 'forest-folder' | 'same-folder';
 }

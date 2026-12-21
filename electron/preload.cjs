@@ -30,7 +30,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   pickForestFolder: () => ipcRenderer.invoke('workspace:pickForestFolder'),
   addForestFolder: folderPath => ipcRenderer.invoke('workspace:addForestFolder', folderPath),
   removeForestFolder: folderPath => ipcRenderer.invoke('workspace:removeForestFolder', folderPath),
-  scanMmFolderByPath: folderPath => ipcRenderer.invoke('workspace:scanFolderByPath', folderPath),
+  scanMmFolderByPath: (folderPath, options) =>
+    ipcRenderer.invoke('workspace:scanFolderByPath', folderPath, options),
   confirmUnsaved: title => ipcRenderer.invoke('dialog:confirmUnsaved', title),
   confirmTrashMmFile: payload => ipcRenderer.invoke('dialog:confirmTrashMmFile', payload),
   trashMmFile: filePath => ipcRenderer.invoke('file:trashMmFile', filePath),

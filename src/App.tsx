@@ -174,6 +174,8 @@ export const App: React.FC = () => {
     workspace,
     activeForestFolder,
     isScanningForestFolder,
+    scannedForestFolders,
+    isScanningAllForestFolders,
     refreshWorkspace,
     applyWorkspaceState,
     removeRecentFile,
@@ -184,6 +186,7 @@ export const App: React.FC = () => {
     removeFileFromActiveForestFolder,
     updateFileInActiveForestFolder,
     scanForestFolder,
+    scanAllForestFolders,
     clearActiveForestFolder,
   } = useWorkspace(locale);
   const {
@@ -1130,6 +1133,61 @@ export const App: React.FC = () => {
     [openFileInTab, refreshWorkspace, removeRecentFile, setActiveTabId, showToast, t]
   );
 
+  const scannedForestFoldersLengthRef = useRef(scannedForestFolders.length);
+  useEffect(() => {
+    scannedForestFoldersLengthRef.current = scannedForestFolders.length;
+  }, [scannedForestFolders.length]);
+
+  const forestFolderPathsKey = useMemo(() => {
+    const registered = workspace.forestFolders.map(f => f.folderPath).join('\n');
+    const last = workspace.lastScannedFolder ?? '';
+    return `${registered}::${last}`;
+  }, [workspace.forestFolders, workspace.lastScannedFolder]);
+
+  const openTabMmPathsKey = useMemo(() => {
+    const paths = new Set<string>();
+    for (const tab of tabs) {
+      if (tab.filePath && /\.mm$/i.test(tab.filePath)) {
+        paths.add(tab.filePath);
+      }
+    }
+    return Array.from(paths).sort().join('\n');
+  }, [tabs]);
+
+  useEffect(() => {
+    if (!isForestViewOpen) return;
+    const fallbackTabFilePaths = openTabMmPathsKey ? openTabMmPathsKey.split('\n') : [];
+    const hasCache = scannedForestFoldersLengthRef.current > 0;
+    if (forestViewMode === 'tasks' && hasCache) {
+      void scanAllForestFolders({
+        force: true,
+        silent: true,
+        fallbackTabFilePaths,
+      });
+    } else {
+      void scanAllForestFolders({
+        force: false,
+        silent: false,
+        fallbackTabFilePaths,
+      });
+    }
+  }, [
+    isForestViewOpen,
+    forestViewMode,
+    forestFolderPathsKey,
+    openTabMmPathsKey,
+    scanAllForestFolders,
+  ]);
+
+  const handleRescanAllForestFolders = useCallback(() => {
+    const fallbackTabFilePaths = openTabMmPathsKey ? openTabMmPathsKey.split('\n') : [];
+    void scanAllForestFolders({
+      force: true,
+      silent: false,
+      fallbackTabFilePaths,
+    });
+  }, [openTabMmPathsKey, scanAllForestFolders]);
+
   const handleSelectForestFolder = useCallback(
     async (folderPath: string) => {
       const res = await scanForestFolder(folderPath);
@@ -1647,13 +1705,16 @@ export const App: React.FC = () => {
         const res = await window.electronAPI.saveFile(task.filePath, xml, {
           skipWorkspaceTracking: true,
         });
-        if (!res.ok) {
+        if (res.ok) {
+          updateFileInActiveForestFolder(task.filePath, clonedMap, xml, res.modifiedTimeMs);
+          showToast(t('app.toastTaskSavedDisk', { title: task.nodeText }));
+          return true;
+        }
+        if (res.code !== 'NOT_ALLOWED') {
           showToast(t('app.toastTaskSaveFailed', { error: res.error || '' }));
           return false;
         }
-        updateFileInActiveForestFolder(task.filePath, clonedMap, xml, res.modifiedTimeMs);
-        showToast(t('app.toastTaskSavedDisk', { title: task.nodeText }));
-        return true;
+        // Fall through to open-in-tab fallback for read-only auto-discovered files (e.g. same-folder scan)
       }
 
       // Web fallback when direct .mm write is unavailable
@@ -2103,7 +2164,9 @@ export const App: React.FC = () => {
             recentFiles={workspace.recentFiles}
             forestFolders={workspace.forestFolders}
             activeForestFolder={activeForestFolder}
+            scannedForestFolders={scannedForestFolders}
             isScanningForestFolder={isScanningForestFolder}
+            isScanningAllForestFolders={isScanningAllForestFolders}
             onOpenRecentFile={handleOpenRecentFile}
             onRemoveRecentFile={removeRecentFile}
             onClearRecentFiles={clearRecentFiles}
@@ -2111,6 +2174,7 @@ export const App: React.FC = () => {
               window.electronAPI?.pickForestFolder ? handlePickAndAddForestFolder : undefined
             }
             onSelectForestFolder={handleSelectForestFolder}
+            onRescanAllForestFolders={handleRescanAllForestFolders}
             onRemoveForestFolder={removeForestFolder}
             onSearchInForestFolder={
               window.electronAPI?.scanMmFolderByPath

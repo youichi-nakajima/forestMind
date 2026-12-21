@@ -72,6 +72,10 @@ export interface ElectronScanFolderResult {
   files: ElectronScannedMmFile[];
 }
 
+export interface ElectronScanFolderByPathOptions {
+  skipLastScannedUpdate?: boolean;
+}
+
 export type ElectronScanFolderByPathResult =
   | {
       ok: true;
@@ -203,7 +207,10 @@ export interface ElectronAPI {
   }>;
   addForestFolder?: (folderPath: string) => Promise<WorkspaceState>;
   removeForestFolder?: (folderPath: string) => Promise<WorkspaceState>;
-  scanMmFolderByPath?: (folderPath: string) => Promise<ElectronScanFolderByPathResult>;
+  scanMmFolderByPath?: (
+    folderPath: string,
+    options?: ElectronScanFolderByPathOptions
+  ) => Promise<ElectronScanFolderByPathResult>;
   confirmUnsaved: (title: string) => Promise<'save' | 'discard' | 'cancel'>;
   confirmTrashMmFile?: (payload: ElectronConfirmTrashPayload) => Promise<boolean>;
   trashMmFile?: (filePath: string) => Promise<ElectronTrashMmResult>;

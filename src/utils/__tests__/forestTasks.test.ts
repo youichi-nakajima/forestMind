@@ -378,4 +378,117 @@ describe('forestTasks utilities', () => {
       '2026-12-22 (in 4d)'
     );
   });
+
+  it('extracts tasks across multiple forest folders and deduplicates tab/folder overlaps', () => {
+    const today = new Date(2026, 11, 18);
+    const tabMap: FreeMindMap = {
+      version: '1.0.1',
+      root: makeNode('root_tab', 'Open Map', {
+        children: [
+          makeNode('t_shared', 'Tab Version Task', {
+            attributes: [{ name: 'ステータス', value: '進行中' }],
+          }),
+        ],
+      }),
+    };
+    const diskDupMap: FreeMindMap = {
+      version: '1.0.1',
+      root: makeNode('root_tab', 'Open Map', {
+        children: [
+          makeNode('t_shared', 'Stale Disk Task', {
+            attributes: [{ name: 'ステータス', value: '未着手' }],
+          }),
+        ],
+      }),
+    };
+    const folder1OnlyMap: FreeMindMap = {
+      version: '1.0.1',
+      root: makeNode('root_f1', 'Folder1 Map', {
+        children: [
+          makeNode('f1_task', 'Folder1 Task', {
+            attributes: [{ name: 'ステータス', value: '未着手' }],
+          }),
+        ],
+      }),
+    };
+    const folder2OnlyMap: FreeMindMap = {
+      version: '1.0.1',
+      root: makeNode('root_f2', 'Folder2 Map', {
+        children: [
+          makeNode('f2_task', 'Folder2 Task', {
+            attributes: [{ name: 'ステータス', value: '確認待ち' }],
+          }),
+        ],
+      }),
+    };
+
+    const tasks = extractForestTasks(
+      [
+        {
+          id: 'tab_open',
+          title: 'Open Map',
+          filePath: 'C:\\forestA\\shared.mm',
+          map: tabMap,
+          past: [],
+          future: [],
+          selectedNodeId: 'root_tab',
+        },
+      ],
+      [
+        {
+          folderPath: 'C:\\forestA',
+          name: 'forestA',
+          scannedAt: 100,
+          files: [
+            {
+              filePath: 'C:\\forestA\\shared.mm',
+              fileName: 'shared.mm',
+              relativePath: '.',
+              map: diskDupMap,
+              fileSize: 100,
+            },
+            {
+              filePath: 'C:\\forestA\\nested\\one.mm',
+              fileName: 'one.mm',
+              relativePath: 'nested',
+              map: folder1OnlyMap,
+              fileSize: 100,
+            },
+          ],
+        },
+        {
+          folderPath: 'C:\\forestA\\nested',
+          name: 'nested',
+          scannedAt: 200,
+          files: [
+            {
+              // Overlapping file across nested registered forest folders
+              filePath: 'c:\\foresta\\nested\\one.mm',
+              fileName: 'one.mm',
+              relativePath: '.',
+              map: folder1OnlyMap,
+              fileSize: 100,
+            },
+            {
+              filePath: 'C:\\forestA\\nested\\two.mm',
+              fileName: 'two.mm',
+              relativePath: '.',
+              map: folder2OnlyMap,
+              fileSize: 100,
+            },
+          ],
+        },
+      ],
+      today
+    );
+
+    expect(tasks.map(t => t.nodeText)).toEqual([
+      'Tab Version Task',
+      'Folder1 Task',
+      'Folder2 Task',
+    ]);
+    expect(tasks[0].source).toBe('tab');
+    expect(tasks[1].source).toBe('folder');
+    expect(tasks[2].source).toBe('folder');
+  });
 });

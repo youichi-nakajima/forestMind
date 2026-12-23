@@ -8239,3 +8239,37 @@ body {
   border-color: rgba(52, 211, 153, 0.35);
   color: #a7f3d0;
 }
+
+/* External file drag-and-drop overlay */
+.file-drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+
+.file-drop-overlay-card {
+  padding: 28px 40px;
+  border-radius: 16px;
+  border: 2px dashed var(--primary-color);
+  background-color: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+}
+
+.app-container.theme-dark .file-drop-overlay {
+  background-color: rgba(2, 6, 23, 0.55);
+}
+
+.app-container.theme-dark .file-drop-overlay-card {
+  background-color: rgba(30, 41, 59, 0.96);
+  border-color: #60a5fa;
+  color: #f1f5f9;
+}

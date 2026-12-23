@@ -43,6 +43,7 @@ interface ToolbarProps {
   canRedo: boolean;
   onImportXml: (xml: string) => void;
   onImportMarkdown: (md: string) => void;
+  onImportItmz?: (bytes: Uint8Array, fileName: string) => void;
   onOpenFileDialog?: () => void;
   onSaveDirect?: () => void;
   activeFilePath?: string;
@@ -99,6 +100,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   canRedo,
   onImportXml,
   onImportMarkdown,
+  onImportItmz,
   onOpenFileDialog,
   onSaveDirect,
   activeFilePath,
@@ -184,17 +186,27 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
     const fileName = file.name.toLowerCase();
     const reader = new FileReader();
-    reader.onload = ev => {
-      const content = ev.target?.result as string;
-      if (content) {
-        if (fileName.endsWith('.md') || fileName.endsWith('.txt')) {
-          onImportMarkdown(content);
-        } else {
-          onImportXml(content);
+    if (fileName.endsWith('.itmz')) {
+      reader.onload = ev => {
+        const result = ev.target?.result;
+        if (result instanceof ArrayBuffer) {
+          onImportItmz?.(new Uint8Array(result), file.name);
         }
-      }
-    };
-    reader.readAsText(file);
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      reader.onload = ev => {
+        const content = ev.target?.result as string;
+        if (content) {
+          if (fileName.endsWith('.md') || fileName.endsWith('.txt')) {
+            onImportMarkdown(content);
+          } else {
+            onImportXml(content);
+          }
+        }
+      };
+      reader.readAsText(file);
+    }
     e.target.value = '';
   };
 
@@ -340,7 +352,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           <input
             type="file"
             ref={fileInputRef}
-            accept=".mm,.xml,.md,.txt"
+            accept=".mm,.xml,.md,.txt,.itmz"
             style={{ display: 'none' }}
             onChange={handleFileChange}
           />
@@ -411,7 +423,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <input
           type="file"
           ref={fileInputRef}
-          accept=".mm,.xml,.md,.txt"
+          accept=".mm,.xml,.md,.txt,.itmz"
           style={{ display: 'none' }}
           onChange={handleFileChange}
         />

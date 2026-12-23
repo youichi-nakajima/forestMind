@@ -13,6 +13,7 @@ export interface SerializedTab {
   id: string;
   title: string;
   filePath?: string;
+  suggestedFileName?: string;
   isDirty?: boolean;
   isPinned?: boolean;
   reloadFromDisk?: boolean;
@@ -43,6 +44,7 @@ export function serializeTabsForStorage(
       id: t.id,
       title: t.map.root.text || t.title,
       filePath: t.filePath,
+      ...(t.suggestedFileName ? { suggestedFileName: t.suggestedFileName } : {}),
       isDirty: shouldReload ? false : Boolean(t.isDirty),
       isPinned: t.isPinned ? true : undefined,
       reloadFromDisk: shouldReload ? true : undefined,
@@ -127,6 +129,7 @@ export function loadTabsFromStorage(locale: Locale = 'ja'): LoadTabsResult {
             id: entry.id,
             title: entry.title || mapObj.root.text || untitledFallback,
             filePath: entry.filePath,
+            ...(entry.suggestedFileName ? { suggestedFileName: entry.suggestedFileName } : {}),
             map: mapObj,
             past: [],
             future: [],
@@ -174,6 +177,7 @@ export function prepareTabsForAppClose(
       nextTabs.push({
         ...t,
         filePath: savedPath,
+        suggestedFileName: savedPath ? undefined : t.suggestedFileName,
         isDirty: false,
         savedPastLength: t.past.length,
       });

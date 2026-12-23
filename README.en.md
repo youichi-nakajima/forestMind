@@ -3,13 +3,13 @@ English | [日本語](README.md)
 # forestMind 🌲
 
 [![Live Web Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-10b981?style=for-the-badge&logo=github)](https://youichi-nakajima.github.io/forestMind/)
-[![Download Windows](https://img.shields.io/badge/Download-Windows%20v2.3.0-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
+[![Download Windows](https://img.shields.io/badge/Download-Windows%20v2.4.0-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge)](LICENSE)
 
 A modern **FreeMind 1.0.1 compatible** mind map editor. Running both in the browser and as an **Electron desktop app**, it lets you manage, search, and link multiple maps as a "Forest", and replay the growth of your ideas with sound and animation via **Presentation Mode**.
 
 - **[🚀 Try Live Web Demo](https://youichi-nakajima.github.io/forestMind/)** — no install required, runs right in your browser
-- **[📦 Download Windows App (v2.3.0)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS installer (`.mm` file association) & portable executable
+- **[📦 Download Windows App (v2.4.0)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS installer (`.mm` file association) & portable executable
 - Built with React 19 + TypeScript + Vite (with Electron packaging for Windows desktop)
 - **Bilingual UI (English & Japanese)**: auto-detects OS/browser locale with an `Auto / English / 日本語` switcher in the About modal
 - Web version stores data locally in `localStorage` without any server; Desktop version reads and writes local `.mm` files directly
@@ -32,6 +32,13 @@ A modern **FreeMind 1.0.1 compatible** mind map editor. Running both in the brow
 ---
 
 ## ✨ Key Features
+
+### 📥 iThoughts (`.itmz`) Import & File Drag-and-Drop (v2.4.0)
+
+- **Read-Only iThoughts Import**: Open `.itmz` mind maps created in iThoughts (Windows / macOS / iOS) via the Open dialog, window drag-and-drop, or command-line launch (supported on both Desktop and Web)
+- **Safe `.mm` Save Flow**: Imported `.itmz` maps open as unsaved tabs detached from the original `.itmz` path so the source file is never overwritten, suggesting `<original name (Unicode NFC normalized)>.mm` when saving (handling macOS/iOS NFD filenames cleanly)
+- **Rich Structure Mapping**: Preserves topic hierarchy (including floating, callout, and summary topics), depth-1 left/right side positioning, folded state, background colors (`#AARRGGBB` / `#RRGGBB`), timestamps, mapped icons (`tick` / `cross` / `hand-thumb-up` / `smiley_sad`), boundaries (clouds), relationships (arrow links), notes, and links while safely ignoring unsupported elements
+- **Window File Drag-and-Drop**: Drag and drop `.mm`, `.xml`, `.md`, `.txt`, or `.itmz` files directly onto the app window to open them
 
 ### 🌐 Bilingual UI — English & Japanese (v2.3.0)
 
@@ -108,7 +115,7 @@ Edit details of the selected node in the right-side inspector:
 ### ✅ Cross-Forest Tasks View & Due Dates (v2.2.0)
 
 - **Quick Access**: toggle via the Forest View **`Tasks`** tab (with an incomplete task count badge) or **`Ctrl+Shift+T`**
-- **Attribute-Tagged Task Extraction**: collects and deduplicates nodes tagged with `Status` / `Priority` / `Due` (and Japanese equivalents `ステータス` / `優先度` / `期限`) across all open tabs and active Forest Folder `.mm` files (icon-only nodes are skipped)
+- **Attribute-Tagged Task Extraction**: Automatically scans all registered Forest Folders when opened, collecting and deduplicating nodes tagged with `Status` / `Priority` / `Due` (and Japanese equivalents `ステータス` / `優先度` / `期限`) across all open tabs and multiple Forest Folders (icon-only nodes are skipped)
 - **List & 4-Column Kanban Board**: switch between List view and a drag-and-drop Kanban board (`Todo` / `In Progress` / `Waiting` / `Done`)
 - **Filters & Sorting**: keyword search, incomplete-only toggle, status, priority, due date filter (all / overdue / today / within 7 days / has due date), map filter, and sorting (due date / priority / modified / map)
 - **Inline Editing & Direct `.mm` Save**: update completion, status, priority, and due date directly from the list; in the Desktop app, changes to unopened Forest Folder `.mm` files are saved directly to disk (with one-click jump to the source map & node)
@@ -144,6 +151,7 @@ Scan a local folder recursively to search across `.mm` files:
 | Format | Import | Export | Notes |
 | --- | :---: | :---: | --- |
 | FreeMind (`.mm`) | ✅ | ✅ | Round-trips hierarchy, colors, styles, fonts, icons, links, notes, attributes, clouds, and arrow links |
+| iThoughts (`.itmz`) | ✅ | — | Read-only import (opens as an unsaved tab without overwriting the original file; saves as `.mm`) |
 | Markdown (`.md`) | ✅ | ✅ | Builds hierarchy from `#` headings and indented `-` / `*` / `+` lists |
 | SVG (`.svg`) | — | ✅ | Exports current mind map as vector graphics |
 | PNG (`.png`) | — | ✅ | Exports current mind map as a high-resolution raster image |
@@ -266,6 +274,7 @@ npm run dev
 - [Vitest 5](https://vitest.dev/) + [happy-dom](https://github.com/capricorn86/happy-dom)
 - [ESLint 9](https://eslint.org/) + typescript-eslint + eslint-plugin-react-hooks
 - [lucide-react](https://lucide.dev/)
+- [fflate](https://github.com/101arrowz/fflate) (ZIP extraction for `.itmz` import)
 - Web Audio API, File System Access API
 
 ## 📖 User Guide

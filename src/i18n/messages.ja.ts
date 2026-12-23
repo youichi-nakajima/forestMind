@@ -44,8 +44,9 @@ export const messagesJa = {
   'toolbar.newMap': '新規マップ',
   'toolbar.newMapTitle': '新しいマインドマップを作成 (Ctrl+Shift+N)',
   'toolbar.openFile': 'ファイルを開く',
-  'toolbar.openFileForestTitle': 'FreeMind (.mm) または Markdown (.md) ファイルを開いて森林に追加',
-  'toolbar.openFileTitle': 'FreeMind (.mm) または Markdown (.md) ファイルを開く',
+  'toolbar.openFileForestTitle':
+    'FreeMind (.mm) / Markdown (.md) / iThoughts (.itmz) ファイルを開いて森林に追加',
+  'toolbar.openFileTitle': 'FreeMind (.mm) / Markdown (.md) / iThoughts (.itmz) ファイルを開く',
   'toolbar.recentFiles': '最近使ったファイル',
   'toolbar.removeFromRecent': '履歴から除外',
   'toolbar.removeItemFromRecent': '{name} を履歴から除外',
@@ -374,6 +375,11 @@ export const messagesJa = {
   'app.toastOverwritten': '上書き保存しました: {name}',
   'app.toastSaveFailed': '保存に失敗しました: {error}',
   'app.toastMarkdownSaveAsMm': 'Markdown ファイルは上書きせず、.mm 形式で別名保存します',
+  'app.toastItmzImported': 'iThoughts ファイルを読み込みました（保存時は .mm 形式になります）',
+  'app.toastItmzImportFailed': 'iThoughts ファイルの読み込みに失敗しました: {error}',
+  'app.toastUnsupportedDropFile':
+    '対応していないファイル形式です（.mm / .md / .txt / .itmz に対応）',
+  'app.dropFileOverlay': 'ここにファイルをドロップして開く（.mm / .md / .itmz）',
   'app.toastSaved': '保存しました: {name}',
   'app.confirmUnsavedClose': '「{title}」には未保存の変更があります。保存せずに閉じますか？',
   'app.toastOpenedMap': 'マップを開きました: {name}',

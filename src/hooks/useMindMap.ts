@@ -3,6 +3,7 @@ import { translate, type Locale } from '../i18n';
 import { FreeMindMap, FreeMindNode, NodePosition } from '../types/freemind';
 import { generateNodeId, parseFreeMindXml } from '../parser/freemindParser';
 import { serializeFreeMindXml } from '../parser/freemindSerializer';
+import { deriveImportedMmFileName, parseIthoughtsItmz } from '../parser/ithoughtsParser';
 import { serializeSubtreeToMarkdown, parseMarkdownToSubtree } from '../utils/markdownUtils';
 import {
   STORAGE_KEY_ACTIVE_TAB,
@@ -31,6 +32,7 @@ export interface MapTab {
   id: string;
   title: string;
   filePath?: string;
+  suggestedFileName?: string;
   map: FreeMindMap;
   past: FreeMindMap[];
   future: FreeMindMap[];
@@ -112,6 +114,7 @@ export function useMindMap(locale: Locale = 'ja') {
     id: string;
     title: string;
     filePath?: string;
+    suggestedFileName?: string;
     isDirty?: boolean;
     isPinned?: boolean;
     map: FreeMindMap;
@@ -143,6 +146,7 @@ export function useMindMap(locale: Locale = 'ja') {
           t.id === prevTabs[idx].id &&
           t.title === prevTabs[idx].title &&
           t.filePath === prevTabs[idx].filePath &&
+          t.suggestedFileName === prevTabs[idx].suggestedFileName &&
           t.isDirty === prevTabs[idx].isDirty &&
           t.isPinned === prevTabs[idx].isPinned &&
           t.map === prevTabs[idx].map
@@ -156,6 +160,7 @@ export function useMindMap(locale: Locale = 'ja') {
       id: t.id,
       title: t.title,
       filePath: t.filePath,
+      suggestedFileName: t.suggestedFileName,
       isDirty: t.isDirty,
       isPinned: t.isPinned,
       map: t.map,
@@ -200,7 +205,8 @@ export function useMindMap(locale: Locale = 'ja') {
       filePath?: string,
       initialDirty: boolean = false,
       initialSelectedNodeId?: string,
-      customTabId?: string
+      customTabId?: string,
+      suggestedFileName?: string
     ): string => {
       const newId = customTabId || `tab_${Date.now()}_${++tabIdCounter}`;
       const newMap: FreeMindMap = customMap || {
@@ -228,6 +234,7 @@ export function useMindMap(locale: Locale = 'ja') {
         id: newId,
         title: newMap.root.text || title || translate(locale, 'mindMap.newMap'),
         filePath,
+        ...(suggestedFileName ? { suggestedFileName } : {}),
         map: newMap,
         past: [],
         future: [],
@@ -258,6 +265,7 @@ export function useMindMap(locale: Locale = 'ja') {
           ? {
               ...t,
               filePath: filePath ?? t.filePath,
+              suggestedFileName: filePath ? undefined : t.suggestedFileName,
               isDirty: false,
               savedPastLength: t.past.length,
             }
@@ -1227,6 +1235,30 @@ export function useMindMap(locale: Locale = 'ja') {
     [createNewTab, pushHistory, setSelectedNodeId, locale]
   );
 
+  const importIthoughts = useCallback(
+    (bytes: Uint8Array, originalFileName?: string) => {
+      try {
+        const parsed = parseIthoughtsItmz(bytes);
+        const suggestedFileName = deriveImportedMmFileName(originalFileName || parsed.root.text);
+        const fallbackTitle = parsed.root.text || suggestedFileName.replace(/\.mm$/i, '');
+        createNewTab(
+          parsed,
+          fallbackTitle,
+          undefined,
+          true,
+          undefined,
+          undefined,
+          suggestedFileName
+        );
+        return { ok: true as const, title: fallbackTitle, suggestedFileName };
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        return { ok: false as const, error: message };
+      }
+    },
+    [createNewTab]
+  );
+
   const exportXml = useCallback(() => {
     return serializeFreeMindXml(map);
   }, [map]);
@@ -1550,6 +1582,7 @@ export function useMindMap(locale: Locale = 'ja') {
     canUndo: activeTab.past.length > 0,
     canRedo: activeTab.future.length > 0,
     loadMapFromXml,
+    importIthoughts,
     importMarkdown,
     exportXml,
     exportTabXml,

@@ -5,6 +5,7 @@ export interface ElectronFilePayload {
   filePath: string;
   fileName: string;
   content: string;
+  binaryData?: Uint8Array;
 }
 
 export interface ElectronReadPathResult {
@@ -12,6 +13,7 @@ export interface ElectronReadPathResult {
   filePath?: string;
   fileName?: string;
   content?: string;
+  binaryData?: Uint8Array;
   error?: string;
   resolvedPath?: string | null;
 }

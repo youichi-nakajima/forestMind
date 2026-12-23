@@ -27,7 +27,9 @@ let settingsStore = null;
 // Only paths the user explicitly opened or chose in a save dialog during this session are allowed,
 // so that compromised renderer content cannot write arbitrary files.
 const writableFilePaths = new Set();
-const READABLE_EXT_RE = /\.(mm|md|txt)$/i;
+const READABLE_EXT_RE = /\.(mm|md|txt|itmz)$/i;
+const ITMZ_EXT_RE = /\.itmz$/i;
+const MAX_ITMZ_FILE_BYTES = 50 * 1024 * 1024;
 const MAX_GRAPH_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_TEMPLATE_FILE_BYTES = 2 * 1024 * 1024;
 
@@ -72,11 +74,45 @@ function isWriteAllowed(filePath) {
 
 function extractMmArg(argv) {
   for (const arg of argv) {
-    if (arg && !arg.startsWith('-') && /\.(mm|md)$/i.test(arg) && fs.existsSync(arg)) {
+    if (arg && !arg.startsWith('-') && /\.(mm|md|itmz)$/i.test(arg) && fs.existsSync(arg)) {
       return path.resolve(arg);
     }
   }
   return null;
+}
+
+function readOpenFilePayload(filePath, options = {}) {
+  const { trackRecent = true, saveLastDir = true } = options;
+  if (ITMZ_EXT_RE.test(filePath)) {
+    const stat = fs.statSync(filePath);
+    if (stat.size > MAX_ITMZ_FILE_BYTES) {
+      throw new Error(tr('error.fileTooLarge'));
+    }
+    const buf = fs.readFileSync(filePath);
+    if (saveLastDir) {
+      settingsStore?.saveLastUsedDir(path.dirname(filePath));
+    }
+    // Import-only: never register .itmz as writable or in recent .mm/.md history
+    return {
+      filePath,
+      fileName: path.basename(filePath),
+      content: '',
+      binaryData: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+    };
+  }
+  const content = fs.readFileSync(filePath, 'utf8');
+  if (saveLastDir) {
+    settingsStore?.saveLastUsedDir(path.dirname(filePath));
+  }
+  if (trackRecent) {
+    settingsStore?.addRecentFile(filePath);
+  }
+  allowWriteIfMm(filePath);
+  return {
+    filePath,
+    fileName: path.basename(filePath),
+    content,
+  };
 }
 
 initialFilePath = extractMmArg(process.argv.slice(1));
@@ -92,15 +128,8 @@ if (!gotLock) {
       const fileArg = extractMmArg(commandLine.slice(1));
       if (fileArg) {
         try {
-          const content = fs.readFileSync(fileArg, 'utf8');
-          settingsStore?.saveLastUsedDir(path.dirname(fileArg));
-          settingsStore?.addRecentFile(fileArg);
-          allowWriteIfMm(fileArg);
-          mainWindow.webContents.send('app:openFile', {
-            filePath: fileArg,
-            fileName: path.basename(fileArg),
-            content,
-          });
+          const payload = readOpenFilePayload(fileArg);
+          mainWindow.webContents.send('app:openFile', payload);
         } catch (err) {
           console.error('Failed to read file from second-instance:', err);
           dialog.showErrorBox(
@@ -256,15 +285,7 @@ app.whenReady().then(() => {
   ipcMain.handle('app:getInitialFile', () => {
     if (!initialFilePath || !fs.existsSync(initialFilePath)) return null;
     try {
-      const content = fs.readFileSync(initialFilePath, 'utf8');
-      settingsStore?.saveLastUsedDir(path.dirname(initialFilePath));
-      settingsStore?.addRecentFile(initialFilePath);
-      allowWriteIfMm(initialFilePath);
-      const result = {
-        filePath: initialFilePath,
-        fileName: path.basename(initialFilePath),
-        content,
-      };
+      const result = readOpenFilePayload(initialFilePath);
       initialFilePath = null;
       return result;
     } catch (err) {
@@ -284,17 +305,17 @@ app.whenReady().then(() => {
       defaultPath: settingsStore?.getLastUsedDir(),
       properties: ['openFile'],
       filters: [
-        { name: tr('filter.mindmapMarkdown'), extensions: ['mm', 'md', 'txt'] },
+        { name: tr('filter.mindmapMarkdown'), extensions: ['mm', 'md', 'txt', 'itmz'] },
         { name: tr('filter.freemind'), extensions: ['mm'] },
+        { name: tr('filter.ithoughts'), extensions: ['itmz'] },
         { name: tr('filter.markdown'), extensions: ['md', 'txt'] },
         { name: tr('filter.allFiles'), extensions: ['*'] },
       ],
     });
     if (res.canceled || res.filePaths.length === 0) return null;
     const filePath = res.filePaths[0];
-    let content;
     try {
-      content = fs.readFileSync(filePath, 'utf8');
+      return readOpenFilePayload(filePath);
     } catch (err) {
       dialog.showErrorBox(
         tr('dialog.openFailedTitle'),
@@ -302,14 +323,6 @@ app.whenReady().then(() => {
       );
       return null;
     }
-    settingsStore?.saveLastUsedDir(path.dirname(filePath));
-    settingsStore?.addRecentFile(filePath);
-    allowWriteIfMm(filePath);
-    return {
-      filePath,
-      fileName: path.basename(filePath),
-      content,
-    };
   });
 
   ipcMain.handle('file:readByPath', (_event, targetPath, baseFilePath) => {
@@ -328,14 +341,10 @@ app.whenReady().then(() => {
       return { ok: false, error: tr('error.fileNotFound'), resolvedPath: resolved };
     }
     try {
-      const content = fs.readFileSync(resolved, 'utf8');
-      allowWriteIfMm(resolved);
-      settingsStore?.addRecentFile(resolved);
+      const payload = readOpenFilePayload(resolved, { saveLastDir: false, trackRecent: true });
       return {
         ok: true,
-        filePath: resolved,
-        fileName: path.basename(resolved),
-        content,
+        ...payload,
       };
     } catch (err) {
       return {

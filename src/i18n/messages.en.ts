@@ -46,8 +46,9 @@ export const messagesEn: Record<MessageKey, string> = {
   'toolbar.newMap': 'New Map',
   'toolbar.newMapTitle': 'Create a new mind map (Ctrl+Shift+N)',
   'toolbar.openFile': 'Open File',
-  'toolbar.openFileForestTitle': 'Open a FreeMind (.mm) or Markdown (.md) file into the Forest',
-  'toolbar.openFileTitle': 'Open a FreeMind (.mm) or Markdown (.md) file',
+  'toolbar.openFileForestTitle':
+    'Open a FreeMind (.mm), Markdown (.md), or iThoughts (.itmz) file into the Forest',
+  'toolbar.openFileTitle': 'Open a FreeMind (.mm), Markdown (.md), or iThoughts (.itmz) file',
   'toolbar.recentFiles': 'Recent Files',
   'toolbar.removeFromRecent': 'Remove from recent',
   'toolbar.removeItemFromRecent': 'Remove {name} from recent files',
@@ -376,6 +377,11 @@ export const messagesEn: Record<MessageKey, string> = {
   'app.toastOverwritten': 'Saved: {name}',
   'app.toastSaveFailed': 'Save failed: {error}',
   'app.toastMarkdownSaveAsMm': 'Markdown files are not overwritten; saving as a new .mm file',
+  'app.toastItmzImported': 'Imported iThoughts file (it will be saved in .mm format)',
+  'app.toastItmzImportFailed': 'Failed to import iThoughts file: {error}',
+  'app.toastUnsupportedDropFile':
+    'Unsupported file format (.mm, .md, .txt, and .itmz are supported)',
+  'app.dropFileOverlay': 'Drop a file here to open (.mm / .md / .itmz)',
   'app.toastSaved': 'Saved: {name}',
   'app.confirmUnsavedClose': '"{title}" has unsaved changes. Close without saving?',
   'app.toastOpenedMap': 'Opened map: {name}',

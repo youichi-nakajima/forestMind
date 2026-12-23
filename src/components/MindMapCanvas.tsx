@@ -1831,6 +1831,7 @@ function renderIconBadge(builtin: string): string {
     idea: '💡',
     stop: '⛔',
     yes: '👍',
+    smily_bad: '😞',
   };
   return iconMap[builtin] || '📌';
 }

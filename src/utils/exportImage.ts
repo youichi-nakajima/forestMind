@@ -29,6 +29,7 @@ const ICON_EMOJI_MAP: Record<string, string> = {
   idea: '💡',
   stop: '⛔',
   yes: '👍',
+  smily_bad: '😞',
 };
 
 function getIconEmoji(builtin: string): string {

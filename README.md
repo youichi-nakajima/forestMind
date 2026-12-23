@@ -3,13 +3,13 @@
 # forestMind 🌲
 
 [![Web デモ](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-10b981?style=for-the-badge&logo=github)](https://youichi-nakajima.github.io/forestMind/)
-[![Windows 版ダウンロード](https://img.shields.io/badge/Download-Windows%20v2.3.0-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
+[![Windows 版ダウンロード](https://img.shields.io/badge/Download-Windows%20v2.4.0-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge)](LICENSE)
 
 **FreeMind 1.0.1 互換**のモダンなマインドマップエディタです。Web ブラウザおよび **Electron デスクトップアプリ**として動作し、複数のマップを「森（Forest）」として横断的に管理・検索・リンクできるほか、思考の成長過程を音とアニメーションで再生する**思考再生（プレゼンテーション）機能**を備えています。
 
 - **[🚀 Web デモを試す](https://youichi-nakajima.github.io/forestMind/)** — インストール不要・ブラウザ上でそのまま動作（OS 言語に合わせ日英自動切替）
-- **[📦 Windows 版ダウンロード (v2.3.0)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS インストーラー（`.mm` 関連付け対応）＆ポータブル版
+- **[📦 Windows 版ダウンロード (v2.4.0)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS インストーラー（`.mm` 関連付け対応）＆ポータブル版
 - React 19 + TypeScript + Vite 製（Electron による Windows デスクトップアプリ化にも対応）
 - Web 版はサーバー不要で `localStorage` に自動保存、デスクトップ版はローカル `.mm` ファイルを直接読み書き可能
 - 既存の FreeMind / Freeplane の `.mm` ファイルをそのまま読み書き可能（`.mm` ファイル関連付け対応）
@@ -31,6 +31,13 @@
 ---
 
 ## ✨ 主な機能
+
+### 📥 iThoughts (`.itmz`) インポート & ドラッグ＆ドロップ (v2.4.0)
+
+- **iThoughts 読み込み専用インポート**: Windows / macOS / iOS 版 iThoughts の `.itmz` ファイルを「開く」ダイアログ・ウィンドウへのドラッグ＆ドロップ・コマンドライン起動からそのまま読み込み可能（デスクトップ版・Web 版の両対応）
+- **安全な `.mm` 変換保存**: 読み込んだ `.itmz` は元ファイルに紐づけず未保存タブとして開き、元 `.itmz` を上書きしません。保存時は `<元ファイル名（Unicode NFC 正規化済み）>.mm` をデフォルト名として提案（macOS / iOS 由来の濁点分離 NFD ファイル名も自動正規化）
+- **高い変換再現性**: ノード階層（`floating` / `callout` / `summary` を含む）、第 1 階層の左右配置、折りたたみ、背景色（`#AARRGGBB` / `#RRGGBB`）、作成・更新日時、組み込みアイコン（`tick` / `cross` / `hand-thumb-up` / `smiley_sad`）、境界線（クラウド）、関連線（矢印リンク）、ノート、リンクを取り込み、未対応要素は安全にスキップ
+- **外部ファイルのドラッグ＆ドロップ対応**: アプリウィンドウへ `.mm` / `.xml` / `.md` / `.txt` / `.itmz` ファイルを直接ドロップして開ける導線を追加
 
 ### 🌐 英語・日本語バイリンガル対応 (v2.3.0)
 
@@ -110,7 +117,7 @@
 ### ✅ 森横断タスク一覧 & 期限管理 (v2.2.0)
 
 - **ワンタッチで開閉**: 森林ビュー上部の **「タスク一覧」** タブ（未完了件数バッジ付き）または **`Ctrl+Shift+T`** で開閉
-- **属性タグ付きタスクの一括抽出**: 開いている全タブ＋選択中の森フォルダ配下の `.mm` から、属性タグ（`ステータス` / `優先度` / `期限`）を持つノードを重複排除して抽出（アイコンのみのノードは対象外）
+- **属性タグ付きタスクの一括抽出**: タスク一覧を開くと登録済みの全森フォルダを自動スキャンし、開いている全タブ＋複数の森フォルダ配下の `.mm` から属性タグ（`ステータス` / `優先度` / `期限`）を持つノードを重複排除して抽出（アイコンのみのノードは対象外）
 - **リスト表示 / カンバンボード表示**: `未着手` / `進行中` / `確認待ち` / `完了` の 4 列ボード表示に切り替えでき、ドラッグ＆ドロップでステータスを変更可能
 - **豊富なフィルタ & ソート**: キーワード検索、未完了のみ、ステータス、優先度、期限（すべて / 期限切れ / 今日 / 7日以内 / 期限あり）、マップ別絞り込み、ソート（期限順 / 優先度順 / 更新日時順 / マップ順）に対応
 - **一覧からの直接更新 & `.mm` 直接保存**: 完了トグル・ステータス・優先度・期限を一覧上から直接編集でき、デスクトップ版ではタブで開いていない森フォルダ内の `.mm` ファイルへも直接上書き保存可能（ワンクリックで該当マップ・ノードへジャンプ可）
@@ -149,6 +156,7 @@ PC 上のフォルダを指定し、配下の `.mm` ファイルを一括検索�
 | 形式 | 読み込み | 書き出し | 備考 |
 | --- | :---: | :---: | --- |
 | FreeMind (`.mm`) | ✅ | ✅ | ノード階層・色・スタイル・フォント・アイコン・リンク・ノート・属性・クラウド・矢印リンクをラウンドトリップ |
+| iThoughts (`.itmz`) | ✅ | — | 読み込み専用インポート（元ファイルは上書きせず未保存タブとして開き、`.mm` 形式で保存） |
 | Markdown (`.md`) | ✅ | ✅ | 見出し（`#`）と箇条書き（`-` / `*` / `+`）のインデントから階層を構築 |
 | SVG (`.svg`) | — | ✅ | 現在のマインドマップをベクター画像として書き出し |
 | PNG (`.png`) | — | ✅ | 現在のマインドマップを高解像度ラスター画像として書き出し |
@@ -310,7 +318,8 @@ src/
 │   └── usePresentationPlayback.ts # 思考再生の状態管理
 ├── parser/
 │   ├── freemindParser.ts       # .mm (XML) → 内部モデル
-│   └── freemindSerializer.ts   # 内部モデル → .mm (XML)
+│   ├── freemindSerializer.ts   # 内部モデル → .mm (XML)
+│   └── ithoughtsParser.ts      # .itmz (iThoughts ZIP/XML) → 内部モデル
 ├── services/
 │   └── freeMindSearchEngine.ts # ローカルフォルダ横断検索エンジン
 ├── utils/
@@ -359,6 +368,7 @@ src/
 - [Vitest 5](https://vitest.dev/) + [happy-dom](https://github.com/capricorn86/happy-dom)（テスト）
 - [ESLint 9](https://eslint.org/) + typescript-eslint + eslint-plugin-react-hooks（静的解析）
 - [lucide-react](https://lucide.dev/)（アイコン）
+- [fflate](https://github.com/101arrowz/fflate)（`.itmz` ZIP 展開）
 - Web Audio API（効果音）、File System Access API（フォルダ検索）
 
 ---

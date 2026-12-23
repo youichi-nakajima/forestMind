@@ -21,6 +21,7 @@ import { BranchMergeModal } from './components/BranchMergeModal';
 import { TemplateGalleryModal } from './components/TemplateGalleryModal';
 import { SaveTemplateModal } from './components/SaveTemplateModal';
 import { FreeMindNode, FreeMindMap } from './types/freemind';
+import type { ElectronFilePayload } from './types/electron';
 import type { MapTemplate, TemplateCategory } from './types/template';
 import { parseFreeMindXml } from './parser/freemindParser';
 import { serializeFreeMindXml } from './parser/freemindSerializer';
@@ -121,6 +122,7 @@ export const App: React.FC = () => {
     canUndo,
     canRedo,
     loadMapFromXml,
+    importIthoughts,
     importMarkdown,
     exportXml,
     exportTabXml,
@@ -795,7 +797,10 @@ export const App: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${sanitizeDownloadFileName(map.root.text)}.mm`;
+    const suggestedBase = tabs
+      .find(tab => tab.id === activeTabId)
+      ?.suggestedFileName?.replace(/\.mm$/i, '');
+    a.download = `${sanitizeDownloadFileName(suggestedBase || map.root.text)}.mm`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -848,6 +853,110 @@ export const App: React.FC = () => {
   const activeTabIdRef = useRef(activeTabId);
   activeTabIdRef.current = activeTabId;
   const hasReconciledInitialTabsRef = useRef(false);
+  const [isFileDragOver, setIsFileDragOver] = useState(false);
+  const fileDragDepthRef = useRef(0);
+
+  const handleImportItmzBytes = useCallback(
+    (bytes: Uint8Array, fileName?: string) => {
+      const res = importIthoughts(bytes, fileName);
+      if (res.ok) {
+        setIsForestViewOpen(false);
+        setFocusedNodeId(null);
+        showToast(t('app.toastItmzImported'));
+      } else {
+        showToast(t('app.toastItmzImportFailed', { error: res.error }));
+      }
+    },
+    [importIthoughts, showToast, t]
+  );
+
+  const handleElectronFilePayload = useCallback(
+    (
+      payload: {
+        filePath: string;
+        fileName?: string;
+        content?: string;
+        binaryData?: Uint8Array;
+      },
+      targetNodeId?: string
+    ): boolean => {
+      const nameOrPath = payload.fileName || payload.filePath;
+      if (payload.binaryData && /\.itmz$/i.test(nameOrPath)) {
+        const raw = payload.binaryData;
+        const bytes =
+          raw instanceof Uint8Array
+            ? raw
+            : ArrayBuffer.isView(raw)
+              ? new Uint8Array(
+                  (raw as ArrayBufferView).buffer,
+                  (raw as ArrayBufferView).byteOffset,
+                  (raw as ArrayBufferView).byteLength
+                )
+              : new Uint8Array(raw as ArrayBufferLike);
+        handleImportItmzBytes(bytes, nameOrPath);
+        return true;
+      }
+      openFileInTab(payload.filePath, payload.content ?? '', payload.fileName, targetNodeId);
+      return false;
+    },
+    [handleImportItmzBytes, openFileInTab]
+  );
+
+  const isExternalFileDrag = (e: React.DragEvent): boolean => {
+    return Array.from(e.dataTransfer?.types || []).includes('Files');
+  };
+
+  const handleFileDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!isExternalFileDrag(e)) return;
+    e.preventDefault();
+    fileDragDepthRef.current += 1;
+    setIsFileDragOver(true);
+  };
+
+  const handleFileDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!isExternalFileDrag(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleFileDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!isExternalFileDrag(e)) return;
+    fileDragDepthRef.current = Math.max(0, fileDragDepthRef.current - 1);
+    if (fileDragDepthRef.current === 0) {
+      setIsFileDragOver(false);
+    }
+  };
+
+  const handleFileDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    const files = e.dataTransfer?.files;
+    if (!isExternalFileDrag(e) && (!files || files.length === 0)) {
+      return;
+    }
+    e.preventDefault();
+    fileDragDepthRef.current = 0;
+    setIsFileDragOver(false);
+    if (!files || files.length === 0) return;
+
+    void (async () => {
+      for (const file of Array.from(files)) {
+        const lowerName = file.name.toLowerCase();
+        if (lowerName.endsWith('.itmz')) {
+          const buf = await file.arrayBuffer();
+          handleImportItmzBytes(new Uint8Array(buf), file.name);
+        } else if (lowerName.endsWith('.mm') || lowerName.endsWith('.xml')) {
+          const text = await file.text();
+          loadMapFromXml(text, true);
+          setIsForestViewOpen(false);
+        } else if (lowerName.endsWith('.md') || lowerName.endsWith('.txt')) {
+          const text = await file.text();
+          importMarkdown(text, true);
+          setIsForestViewOpen(false);
+        } else {
+          showToast(t('app.toastUnsupportedDropFile'));
+        }
+      }
+    })();
+  };
 
   // Electron desktop integration: reconcile disk tabs, open initial/second-instance file, Ctrl+S save, file link navigation
   useEffect(() => {
@@ -876,18 +985,18 @@ export const App: React.FC = () => {
       }
     }
 
-    api.getInitialFile().then(payload => {
+    api.getInitialFile().then((payload: ElectronFilePayload | null) => {
       if (payload) {
-        openFileInTab(payload.filePath, payload.content, payload.fileName);
+        handleElectronFilePayload(payload);
         void refreshWorkspace();
       }
     });
 
-    return api.onOpenFile(payload => {
-      openFileInTab(payload.filePath, payload.content, payload.fileName);
+    return api.onOpenFile((payload: ElectronFilePayload) => {
+      handleElectronFilePayload(payload);
       void refreshWorkspace();
     });
-  }, [openFileInTab, initialReloadTabIds, reconcileTabWithDisk, refreshWorkspace]);
+  }, [handleElectronFilePayload, initialReloadTabIds, reconcileTabWithDisk, refreshWorkspace]);
 
   const saveTabById = useCallback(
     async (tabId: string): Promise<{ saved: boolean; filePath?: string }> => {
@@ -897,13 +1006,15 @@ export const App: React.FC = () => {
       const api = window.electronAPI;
       const xml = exportTabXml(tabId);
       const fallbackTitle = targetTab.map.root.text || targetTab.title || 'mindmap';
+      const defaultSaveBase =
+        targetTab.suggestedFileName?.replace(/\.mm$/i, '') || fallbackTitle;
 
       if (!api) {
         const blob = new Blob([xml], { type: 'application/x-freemind;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `${sanitizeDownloadFileName(fallbackTitle)}.mm`;
+        a.download = `${sanitizeDownloadFileName(defaultSaveBase)}.mm`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -941,7 +1052,7 @@ export const App: React.FC = () => {
       if (isNonMmFile) {
         showToast(t('app.toastMarkdownSaveAsMm'));
       }
-      const res = await api.saveMmFileDialog(fallbackTitle, xml, suggestedPath);
+      const res = await api.saveMmFileDialog(defaultSaveBase, xml, suggestedPath);
       if (!res.canceled && res.filePath) {
         markTabSaved(tabId, res.filePath);
         void refreshWorkspace();
@@ -1077,27 +1188,39 @@ export const App: React.FC = () => {
     if (!api) return;
     const payload = await api.openMmFile();
     if (payload) {
-      openFileInTab(payload.filePath, payload.content, payload.fileName);
-      setIsForestViewOpen(false);
+      const isItmz = handleElectronFilePayload(payload);
+      if (!isItmz) {
+        setIsForestViewOpen(false);
+      }
       void refreshWorkspace();
     }
-  }, [openFileInTab, refreshWorkspace]);
+  }, [handleElectronFilePayload, refreshWorkspace]);
 
   const handleOpenFileLink = useCallback(
     async (targetPath: string, targetNodeId?: string) => {
       const api = window.electronAPI;
       if (!api) return;
       const res = await api.readFileByPath(targetPath, activeFilePath);
-      if (res.ok && res.filePath && res.content !== undefined) {
-        openFileInTab(res.filePath, res.content, res.fileName, targetNodeId);
+      if (res.ok && res.filePath && (res.content !== undefined || res.binaryData)) {
+        const isItmz = handleElectronFilePayload(
+          {
+            filePath: res.filePath,
+            fileName: res.fileName,
+            content: res.content,
+            binaryData: res.binaryData,
+          },
+          targetNodeId
+        );
         setFocusedNodeId(null);
         void refreshWorkspace();
-        showToast(t('app.toastOpenedMap', { name: res.fileName || res.filePath }));
+        if (!isItmz) {
+          showToast(t('app.toastOpenedMap', { name: res.fileName || res.filePath }));
+        }
       } else {
         showToast(t('app.toastOpenLinkFailed', { path: res.resolvedPath || targetPath }));
       }
     },
-    [activeFilePath, openFileInTab, refreshWorkspace, showToast, t]
+    [activeFilePath, handleElectronFilePayload, refreshWorkspace, showToast, t]
   );
 
   const handleOpenRecentFile = useCallback(
@@ -1118,19 +1241,26 @@ export const App: React.FC = () => {
       }
 
       const res = await api.readFileByPath(filePath);
-      if (res.ok && res.filePath && res.content !== undefined) {
-        openFileInTab(res.filePath, res.content, res.fileName);
+      if (res.ok && res.filePath && (res.content !== undefined || res.binaryData)) {
+        const isItmz = handleElectronFilePayload({
+          filePath: res.filePath,
+          fileName: res.fileName,
+          content: res.content,
+          binaryData: res.binaryData,
+        });
         setFocusedNodeId(null);
-        setIsForestViewOpen(false);
+        if (!isItmz) {
+          setIsForestViewOpen(false);
+          showToast(t('app.toastOpenedMap', { name: res.fileName || res.filePath }));
+        }
         void refreshWorkspace();
-        showToast(t('app.toastOpenedMap', { name: res.fileName || res.filePath }));
       } else {
         await removeRecentFile(filePath);
         const fileName = filePath.split(/[\\/]/).pop() || filePath;
         showToast(t('app.toastRecentMissing', { name: fileName }));
       }
     },
-    [openFileInTab, refreshWorkspace, removeRecentFile, setActiveTabId, showToast, t]
+    [handleElectronFilePayload, refreshWorkspace, removeRecentFile, setActiveTabId, showToast, t]
   );
 
   const scannedForestFoldersLengthRef = useRef(scannedForestFolders.length);
@@ -2027,7 +2157,16 @@ export const App: React.FC = () => {
     <div
       className={`app-container ${isDarkMode ? 'theme-dark' : ''} ${isPresentationActive && isCinemaMode ? 'presentation-cinema' : ''
         }`}
+      onDragEnter={handleFileDragEnter}
+      onDragOver={handleFileDragOver}
+      onDragLeave={handleFileDragLeave}
+      onDrop={handleFileDrop}
     >
+      {isFileDragOver && (
+        <div className="file-drop-overlay" aria-hidden="true">
+          <div className="file-drop-overlay-card">{t('app.dropFileOverlay')}</div>
+        </div>
+      )}
       {/* Top Toolbar */}
       <Toolbar
         isForestViewOpen={isForestViewOpen}
@@ -2043,6 +2182,7 @@ export const App: React.FC = () => {
         canRedo={canRedo}
         onImportXml={loadMapFromXml}
         onImportMarkdown={importMarkdown}
+        onImportItmz={handleImportItmzBytes}
         onOpenFileDialog={window.electronAPI ? handleOpenFileDialog : undefined}
         onSaveDirect={window.electronAPI ? handleSaveCurrentFile : undefined}
         activeFilePath={activeFilePath}

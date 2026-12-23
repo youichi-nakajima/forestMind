@@ -29,7 +29,8 @@ Afterward, double-clicking any `.mm` file in File Explorer opens it directly in 
 
 ## 2. File Operations & Saving
 
-- **Open**: Click **Open** on the toolbar to open `.mm` or `.md` (Markdown) files. The Open and Save dialogs remember the last folder you used.
+- **Open**: Click **Open** on the toolbar to open `.mm`, `.md` (Markdown), or **`.itmz` (iThoughts)** files. You can also **drag and drop** `.mm`, `.md`, or `.itmz` files directly onto the app window. The Open and Save dialogs remember the last folder you used.
+- **Importing iThoughts (`.itmz`) (v2.4.0)**: Read-only import is supported. Opening an `.itmz` file displays a toast notification and creates an unsaved tab detached from the original `.itmz` path so the source file is never overwritten. When saving, `<original filename (Unicode NFC normalized)>.mm` is suggested automatically. Hierarchy, depth-1 left/right placement, fold state, colors, icons, clouds, relationships (arrow links), notes, and links are imported while unsupported elements are safely skipped.
 - **Save (`Ctrl + S`)**:
   - Tabs already linked to a file overwrite it directly.
   - New maps open the **Save As** dialog.
@@ -98,7 +99,7 @@ Select any node to edit its details in the right-side **Properties** panel.
 
 ### Cross-Forest Tasks View & Due Dates (v2.2.0)
 - **Open Tasks View (`Ctrl + Shift + T`)**: Click the **Tasks** tab in Forest Overview (with an incomplete count badge) or press `Ctrl + Shift + T`.
-- **Automatic Task Extraction**: Gathers and deduplicates nodes tagged with `Status` / `Priority` / `Due` (or Japanese equivalents `ステータス` / `優先度` / `期限`) across all open tabs and the active Forest Folder (icon-only nodes are excluded).
+- **Automatic Task Extraction**: Automatically scans all registered Forest Folders when opened, gathering and deduplicating nodes tagged with `Status` / `Priority` / `Due` (or Japanese equivalents `ステータス` / `優先度` / `期限`) across all open tabs and multiple Forest Folders (icon-only nodes are excluded).
 - **List & Kanban Board Views**: Switch between **List** view and a 4-column drag-and-drop **Board** view (`Todo` / `In Progress` / `Waiting` / `Done`).
 - **Filters & Sorting**: Search by keyword, toggle **Incomplete Only**, filter by priority, due date (All / Overdue / Today / Within 7 days / Has due date), or map, and sort by due date, priority, last modified, or map.
 - **Inline Updates & Direct `.mm` Save**: Toggle completion and update status, priority, or due date right from the list. In the desktop app, edits to unopened Forest Folder `.mm` files are saved directly to disk. Click any task to jump straight to its source map and node.

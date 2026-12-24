@@ -541,7 +541,7 @@ body {
 }
 
 .mindmap-node.drag-target::after {
-  content: '➕ 子ノードとして移動';
+  content: attr(data-drop-label);
   position: absolute;
   top: 100%;
   left: 50%;

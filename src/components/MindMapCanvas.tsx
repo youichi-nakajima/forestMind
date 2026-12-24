@@ -1197,6 +1197,9 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                     } ${ghostMeta ? `portal-ghost-node status-${ghostMeta.status}` : ''} ${
                       isPortalExpanded ? 'portal-host-expanded' : ''
                     }`}
+                  data-drop-label={
+                    dragOverNodeId === lNode.id ? t('canvas.dropAsChildLabel') : undefined
+                  }
                   title={
                     ghostMeta && ghostMeta.status === 'loaded'
                       ? t('canvas.portalGhostTitle', { title: ghostMeta.targetTitle })

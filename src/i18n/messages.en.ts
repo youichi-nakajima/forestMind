@@ -734,4 +734,5 @@ export const messagesEn: Record<MessageKey, string> = {
   'app.toastSideLinkSet': 'Link set: {label}',
   'app.toastSideLinkChildAdded': 'Added linked child node: {label}',
   'app.toastSideLinkSelfSkipped': 'Cannot link a node to itself',
+  'canvas.dropAsChildLabel': '➕ Move as child node',
 };

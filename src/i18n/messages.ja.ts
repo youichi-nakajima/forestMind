@@ -736,6 +736,7 @@ export const messagesJa = {
   'app.toastSideLinkSet': 'リンクを設定しました: {label}',
   'app.toastSideLinkChildAdded': 'リンク付き子ノードを追加しました: {label}',
   'app.toastSideLinkSelfSkipped': '同じノード自身にはリンクできません',
+  'canvas.dropAsChildLabel': '➕ 子ノードとして移動',
 } as const;
 
 export type MessageKey = keyof typeof messagesJa;

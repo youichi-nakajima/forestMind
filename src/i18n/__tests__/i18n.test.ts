@@ -66,6 +66,8 @@ describe('i18n infrastructure', () => {
       '"Plan" has unsaved changes.'
     );
     expect(electronI18n.t('ja', 'dialog.trashDetailBacklinks', { count: 3 })).toContain('3 件');
+    expect(translate('ja', 'canvas.dropAsChildLabel')).toBe('➕ 子ノードとして移動');
+    expect(translate('en', 'canvas.dropAsChildLabel')).toBe('➕ Move as child node');
   });
 
   it('persists language setting in localStorage with safe fallback', () => {

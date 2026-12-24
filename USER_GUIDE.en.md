@@ -52,7 +52,7 @@ Afterward, double-clicking any `.mm` file in File Explorer opens it directly in 
 - **Fold / Unfold**: Press `Space` or click the round fold handle next to a node.
 
 ### Styling, Notes & Links
-Select any node to edit its details in the right-side **Properties** panel.
+Select any node to edit its details in the **Properties** tab of the right-side panel (switchable between **Properties** and **Search** tabs as of v2.5.0).
 - **Appearance**: Text color, background color, font size, bold/italic, built-in icons, trapezoid clouds, arrow links, and custom Key-Value attributes.
 - **Quick Styling & Multi-Select (`1`–`6` / `Alt+1`–`9` / `Q`)**: Press `1`–`6` for quick colors (`0` to clear), `Alt+1`–`9` to toggle icons, or `Q` / `Ctrl+K` to open the floating palette for Priority/Status tags and Due Dates (`Today` / `Tomorrow` / `+7d` / date picker / clear). Use `Ctrl + Click` to select multiple nodes and apply styles at once.
 - **Detailed Notes**: Attach HTML or simple Markdown notes. Hover or click a node's note icon to view, edit, or delete it in a popover.
@@ -79,6 +79,7 @@ Select any node to edit its details in the right-side **Properties** panel.
   - **Related Overview & Auto-Discovery (v2.2.0)**: Click **Related Overview** on the map toolbar (or in a tab's right-click menu) to show only maps linked to the current map. In the desktop app, unopened `.mm` link targets are automatically loaded recursively (`🔗` badge), and the matching Forest Folder or same folder is scanned read-only to surface backlinks from unopened files.
   - **Fullscreen & Clear Folder**: Press `F` / `Esc` to toggle fullscreen in Graph view, and click `×` on the active Forest Folder pill to unload it anytime.
 - **Folder Search**: Click the folder search button on the toolbar to recursively search `.mm` files inside any local folder and jump straight to matching nodes.
+- **Right Side Panel Search Tab (v2.5.0)**: Switch the right side panel between **Properties** and **Search**. The Search tab provides compact searching across open tabs and scanned Forest Folders with **Root link**, **Node link** (hidden for root nodes), and **Open** actions on every result. Use the top toggle to choose **Set on selected** or **Add as child**. Selecting canvas nodes keeps the Search tab active so you can link continuously, and the folder-search icon opens the full detailed search modal (table view & CSV export). When closed, click the top-right reopen button or select a node to restore the panel.
 
 ### Map Templates & Forest `_templates/` Sync (v2.1.0)
 - **Create from Template (`+` / `Ctrl + Shift + N`)**: Open the **Create New Mind Map** gallery from the tab bar `+` button, Forest Overview **Add New Map**, or `Ctrl+Shift+N`. Choose from **7 built-in templates** (Blank Map, Project Plan / WBS, Meeting Notes, KPT Retrospective, Problem Analysis / Brainstorm, Reading & Study Notes, Decision Matrix / Comparison) matched automatically to your active language (English or Japanese). Press `Enter` to create immediately from the selected template.

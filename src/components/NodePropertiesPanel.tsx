@@ -28,6 +28,7 @@ interface NodePropertiesPanelProps {
   node: FreeMindNode | null;
   map: FreeMindMap;
   currentFilePath?: string;
+  embedded?: boolean;
   onUpdate: (patch: Partial<FreeMindNode>) => void;
   onClose: () => void;
 }
@@ -36,6 +37,7 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
   node,
   map,
   currentFilePath,
+  embedded = false,
   onUpdate,
   onClose,
 }) => {
@@ -114,16 +116,8 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
     }
   };
 
-  return (
-    <aside className="properties-panel">
-      <div className="panel-header">
-        <h3>{t('properties.title')}</h3>
-        <button className="panel-close-btn" onClick={onClose} title={t('common.close')}>
-          <X size={16} />
-        </button>
-      </div>
-
-      <div className="panel-content">
+  const panelBody = (
+    <div className="panel-content">
         {/* Text */}
         <div className="form-group">
           <label className="form-label">
@@ -515,6 +509,21 @@ export const NodePropertiesPanel: React.FC<NodePropertiesPanelProps> = ({
           </div>
         </div>
       </div>
+  );
+
+  if (embedded) {
+    return panelBody;
+  }
+
+  return (
+    <aside className="properties-panel">
+      <div className="panel-header">
+        <h3>{t('properties.title')}</h3>
+        <button className="panel-close-btn" onClick={onClose} title={t('common.close')}>
+          <X size={16} />
+        </button>
+      </div>
+      {panelBody}
     </aside>
   );
 };

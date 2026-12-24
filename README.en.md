@@ -3,13 +3,13 @@ English | [日本語](README.md)
 # forestMind 🌲
 
 [![Live Web Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-10b981?style=for-the-badge&logo=github)](https://youichi-nakajima.github.io/forestMind/)
-[![Download Windows](https://img.shields.io/badge/Download-Windows%20v2.4.1-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
+[![Download Windows](https://img.shields.io/badge/Download-Windows%20v2.5.0-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge)](LICENSE)
 
 A modern **FreeMind 1.0.1 compatible** mind map editor. Running both in the browser and as an **Electron desktop app**, it lets you manage, search, and link multiple maps as a "Forest", and replay the growth of your ideas with sound and animation via **Presentation Mode**.
 
 - **[🚀 Try Live Web Demo](https://youichi-nakajima.github.io/forestMind/)** — no install required, runs right in your browser
-- **[📦 Download Windows App (v2.4.1)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS installer (`.mm` file association) & portable executable
+- **[📦 Download Windows App (v2.5.0)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS installer (`.mm` file association) & portable executable
 - Built with React 19 + TypeScript + Vite (with Electron packaging for Windows desktop)
 - **Bilingual UI (English & Japanese)**: auto-detects OS/browser locale with an `Auto / English / 日本語` switcher in the About modal
 - Web version stores data locally in `localStorage` without any server; Desktop version reads and writes local `.mm` files directly
@@ -32,6 +32,13 @@ A modern **FreeMind 1.0.1 compatible** mind map editor. Running both in the brow
 ---
 
 ## ✨ Key Features
+
+### 🔎 Switchable Right Side Panel — Properties / Search & Link Actions (v2.5.0)
+
+- **Search While Editing**: Switch the right side panel between **Properties** and **Search** tabs. Selecting a node on the canvas while on the Search tab keeps the Search tab open so you can link nodes without losing context
+- **One-Click Link & Open Actions**: Each result provides **Root link**, **Node link** (combined on root nodes), and **Open** buttons. Opening a hit keeps the search panel and results intact for effortless browsing
+- **Link Apply Mode Toggle**: Switch anytime between **Set on selected** (replace the selected node's link) and **Add as child** (append a new linked child node under the selected node); your preference is persisted
+- **Detailed Search Modal Preserved**: Click the folder-search icon inside the side search panel whenever you need the full table view, sorting, or CSV export modal
 
 ### 📥 iThoughts (`.itmz`) Import & File Drag-and-Drop (v2.4.0)
 
@@ -71,7 +78,7 @@ A modern **FreeMind 1.0.1 compatible** mind map editor. Running both in the brow
 
 ### 🎨 Node Properties Panel
 
-Edit details of the selected node in the right-side inspector:
+Edit details of the selected node in the **Properties** tab of the right-side panel (switchable with the **Search** tab as of v2.5.0):
 
 | Property | Description |
 | --- | --- |

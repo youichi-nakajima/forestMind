@@ -7,8 +7,9 @@ import { useTemplates } from './hooks/useTemplates';
 import { TabBar } from './components/TabBar';
 import { Toolbar } from './components/Toolbar';
 import { MindMapCanvas } from './components/MindMapCanvas';
-import { NodePropertiesPanel } from './components/NodePropertiesPanel';
+import { RightSidePanel } from './components/RightSidePanel';
 import { PresentationControls } from './components/PresentationControls';
+import { PanelRightOpen } from 'lucide-react';
 import { ForestOverview } from './components/ForestOverview';
 import { HelpModal } from './components/HelpModal';
 import { AboutModal } from './components/AboutModal';
@@ -75,6 +76,15 @@ import {
   type QuickColorPreset,
 } from './utils/quickStyle';
 import { countIncomingMapLinks } from './utils/forestGraph';
+import {
+  buildSearchResultLink,
+  loadSideSearchLinkMode,
+  saveSideSearchLinkMode,
+  type RightPanelTab,
+  type SearchLinkApplyMode,
+  type SideSearchHit,
+} from './utils/sideSearchPanel';
+import { normalizeWorkspacePathKey } from './utils/workspaceStorage';
 
 export const App: React.FC = () => {
   const { locale, t } = useI18n();
@@ -101,6 +111,7 @@ export const App: React.FC = () => {
     setEditingNodeId,
     cancelEditing,
     addChildNode,
+    addLinkedChildNode,
     addSiblingNode,
     deleteNode,
     deleteNodes,
@@ -142,6 +153,14 @@ export const App: React.FC = () => {
   const [zoomScale, setZoomScale] = useState(1.0);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isPropertiesOpen, setIsPropertiesOpen] = useState(true);
+  const [rightPanelTab, setRightPanelTab] = useState<RightPanelTab>('properties');
+  const [sideSearchLinkMode, setSideSearchLinkMode] = useState<SearchLinkApplyMode>(() =>
+    loadSideSearchLinkMode()
+  );
+  const handleChangeSideSearchLinkMode = useCallback((mode: SearchLinkApplyMode) => {
+    setSideSearchLinkMode(mode);
+    saveSideSearchLinkMode(mode);
+  }, []);
   const [isForestViewOpen, setIsForestViewOpen] = useState(false);
   const [forestViewMode, setForestViewMode] = useState<'cards' | 'graph' | 'tasks'>('cards');
   const [graphScope, setGraphScope] = useState<'all' | 'related'>('all');
@@ -524,40 +543,43 @@ export const App: React.FC = () => {
   }, [filterResult.matchedNodeIds, filterMatchIndex, revealNodeWithinScope]);
 
   // Handler for jumping from local folder search to map & node
-  const handleOpenSearcherNode = async (
-    targetMap: FreeMindMap,
-    title: string,
-    nodeId: string,
-    filePath?: string
-  ) => {
-    let mapToOpen = targetMap;
-    let resolvedFilePath = filePath;
+  const handleOpenSearcherNode = useCallback(
+    async (
+      targetMap: FreeMindMap,
+      title: string,
+      nodeId: string,
+      filePath?: string
+    ) => {
+      let mapToOpen = targetMap;
+      let resolvedFilePath = filePath;
 
-    if (filePath && window.electronAPI?.readFileByPath) {
-      const normalizedPath = filePath.toLowerCase();
-      const alreadyOpen = tabsRef.current.some(
-        t => t.filePath?.toLowerCase() === normalizedPath
-      );
-      if (!alreadyOpen) {
-        try {
-          const res = await window.electronAPI.readFileByPath(filePath);
-          if (res.ok && res.content !== undefined && res.filePath) {
-            mapToOpen = parseFreeMindXml(res.content);
-            resolvedFilePath = res.filePath;
+      if (filePath && window.electronAPI?.readFileByPath) {
+        const normalizedPath = filePath.toLowerCase();
+        const alreadyOpen = tabsRef.current.some(
+          t => t.filePath?.toLowerCase() === normalizedPath
+        );
+        if (!alreadyOpen) {
+          try {
+            const res = await window.electronAPI.readFileByPath(filePath);
+            if (res.ok && res.content !== undefined && res.filePath) {
+              mapToOpen = parseFreeMindXml(res.content);
+              resolvedFilePath = res.filePath;
+            }
+          } catch (err) {
+            console.warn('Failed to authorize/read searched .mm file:', err);
           }
-        } catch (err) {
-          console.warn('Failed to authorize/read searched .mm file:', err);
         }
       }
-    }
 
-    openMapAndSelectNode(mapToOpen, title, nodeId, resolvedFilePath);
-    setExtraSelectedNodeIds([]);
-    setIsForestViewOpen(false);
-    if (resolvedFilePath) {
-      void refreshWorkspace();
-    }
-  };
+      openMapAndSelectNode(mapToOpen, title, nodeId, resolvedFilePath);
+      setExtraSelectedNodeIds([]);
+      setIsForestViewOpen(false);
+      if (resolvedFilePath) {
+        void refreshWorkspace();
+      }
+    },
+    [openMapAndSelectNode, refreshWorkspace]
+  );
 
   // Multi-selection & quick styling helpers (Issue #9)
   const handleSelectSingleNode = useCallback(
@@ -739,6 +761,74 @@ export const App: React.FC = () => {
     if (!selectedNodeId) return null;
     return findNodeInTree(map.root, selectedNodeId);
   }, [map.root, selectedNodeId]);
+
+  const handleApplySideSearchLink = useCallback(
+    (hit: SideSearchHit, linkKind: 'root' | 'node') => {
+      if (!selectedNode) return;
+      const built = buildSearchResultLink({
+        hit,
+        linkKind,
+        activeTabId,
+        activeFilePath,
+      });
+      if (!built) return;
+
+      if (
+        sideSearchLinkMode === 'replace-selected' &&
+        hit.isCurrentMap &&
+        ((linkKind === 'node' && hit.nodeId === selectedNode.id) ||
+          (linkKind === 'root' && hit.rootNodeId === selectedNode.id))
+      ) {
+        showToast(t('app.toastSideLinkSelfSkipped'));
+        return;
+      }
+
+      if (sideSearchLinkMode === 'replace-selected') {
+        updateNodeProperties(selectedNode.id, { link: built.link });
+        showToast(t('app.toastSideLinkSet', { label: built.label }));
+      } else {
+        addLinkedChildNode(selectedNode.id, built.label, built.link);
+        showToast(t('app.toastSideLinkChildAdded', { label: built.label }));
+      }
+    },
+    [
+      selectedNode,
+      activeTabId,
+      activeFilePath,
+      sideSearchLinkMode,
+      updateNodeProperties,
+      addLinkedChildNode,
+      showToast,
+      t,
+    ]
+  );
+
+  const handleOpenSideSearchHit = useCallback(
+    (hit: SideSearchHit) => {
+      const targetFileKey = hit.filePath ? normalizeWorkspacePathKey(hit.filePath) : undefined;
+      const existingTab = tabsRef.current.find(
+        tab =>
+          (hit.tabId && tab.id === hit.tabId) ||
+          (targetFileKey &&
+            tab.filePath &&
+            normalizeWorkspacePathKey(tab.filePath) === targetFileKey)
+      );
+      if (existingTab) {
+        setFocusedNodeId(null);
+        revealAndSelectNode(hit.nodeId, existingTab.id);
+        setExtraSelectedNodeIds([]);
+        setIsForestViewOpen(false);
+        return;
+      }
+      void handleOpenSearcherNode(
+        hit.map,
+        hit.fileName.replace(/\.mm$/i, ''),
+        hit.nodeId,
+        hit.filePath
+      );
+    },
+    [revealAndSelectNode, handleOpenSearcherNode]
+  );
 
   // Zoom controls
   const handleZoomIn = () => setZoomScale(z => Math.min(z * 1.2, 3.0));
@@ -1338,6 +1428,29 @@ export const App: React.FC = () => {
   }, [
     isForestViewOpen,
     forestViewMode,
+    forestFolderPathsKey,
+    openTabMmPathsKey,
+    scanAllForestFolders,
+  ]);
+
+  // Auto-scan registered forest folders when the right panel Search tab is opened
+  useEffect(() => {
+    if (isPresentationActive || isForestViewOpen || !isPropertiesOpen || rightPanelTab !== 'search') {
+      return;
+    }
+    const fallbackTabFilePaths = openTabMmPathsKey ? openTabMmPathsKey.split('\n') : [];
+    const hasCache = scannedForestFoldersLengthRef.current > 0;
+    void scanAllForestFolders({
+      force: false,
+      silent: hasCache,
+      maxAgeMs: FOREST_AUTO_RESCAN_INTERVAL_MS,
+      fallbackTabFilePaths,
+    });
+  }, [
+    isPresentationActive,
+    isForestViewOpen,
+    isPropertiesOpen,
+    rightPanelTab,
     forestFolderPathsKey,
     openTabMmPathsKey,
     scanAllForestFolders,
@@ -2473,7 +2586,10 @@ export const App: React.FC = () => {
               onToggleFocusNode={handleToggleFocusNode}
               onExitFocus={() => setFocusedNodeId(null)}
               onCopyNodeLink={handleCopyNodeLink}
-              onOpenPropertiesPanel={() => setIsPropertiesOpen(true)}
+              onOpenPropertiesPanel={() => {
+                setRightPanelTab('properties');
+                setIsPropertiesOpen(true);
+              }}
               onSplitBranch={nodeId => setSplitTargetNodeId(nodeId)}
               onMergeMap={nodeId => setMergeTargetNodeId(nodeId)}
               onInsertTemplate={nodeId =>
@@ -2556,15 +2672,43 @@ export const App: React.FC = () => {
               />
             )}
 
-            {/* Side Properties Panel */}
-            {!isPresentationActive && isPropertiesOpen && selectedNode && (
-              <NodePropertiesPanel
-                node={selectedNode}
-                map={map}
-                currentFilePath={activeFilePath}
-                onUpdate={patch => selectedNodeId && updateNodeProperties(selectedNodeId, patch)}
+            {/* Right Side Panel (Properties / Search) */}
+            {!isPresentationActive && isPropertiesOpen && (
+              <RightSidePanel
+                activeTab={rightPanelTab}
+                onChangeTab={setRightPanelTab}
                 onClose={() => setIsPropertiesOpen(false)}
+                selectedNode={selectedNode}
+                map={map}
+                activeTabId={activeTabId}
+                currentFilePath={activeFilePath}
+                onUpdateNode={patch => selectedNodeId && updateNodeProperties(selectedNodeId, patch)}
+                tabs={tabs}
+                scannedForestFolders={scannedForestFolders}
+                isScanningForestFolders={isScanningAllForestFolders}
+                linkApplyMode={sideSearchLinkMode}
+                onChangeLinkApplyMode={handleChangeSideSearchLinkMode}
+                onApplyLink={handleApplySideSearchLink}
+                onOpenHit={handleOpenSideSearchHit}
+                onRescanForestFolders={
+                  window.electronAPI?.scanMmFolderByPath
+                    ? handleRescanAllForestFolders
+                    : undefined
+                }
+                onOpenDetailedModal={() => setIsSearcherOpen(true)}
               />
+            )}
+
+            {!isPresentationActive && !isPropertiesOpen && (
+              <button
+                type="button"
+                className="right-panel-reopen-btn"
+                onClick={() => setIsPropertiesOpen(true)}
+                title={t('sidePanel.openPanelTitle')}
+                aria-label={t('sidePanel.openPanelTitle')}
+              >
+                <PanelRightOpen size={15} />
+              </button>
             )}
           </>
         )}

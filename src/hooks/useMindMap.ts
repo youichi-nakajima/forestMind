@@ -604,6 +604,54 @@ export function useMindMap(locale: Locale = 'ja') {
     [activeTabId, updateTree, setSelectedNodeId, locale]
   );
 
+  const addLinkedChildNode = useCallback(
+    (parentId: string, text: string, link: string): string | null => {
+      const trimmedLink = link.trim();
+      if (!trimmedLink) return null;
+
+      let createdId: string | null = null;
+      pendingNewNodeRef.current = null;
+      lastPropEditRef.current = null;
+
+      updateTree(root => {
+        const parent = findNode(root, parentId);
+        if (!parent) return false;
+
+        let childPosition: NodePosition | undefined = parent.position;
+        if (parent.id === root.id) {
+          const rightCount = parent.children.filter(c => c.position !== 'left').length;
+          const leftCount = parent.children.filter(c => c.position === 'left').length;
+          childPosition = rightCount <= leftCount ? 'right' : 'left';
+        }
+
+        const newId = generateNodeId();
+        const now = Date.now();
+        const newNode: FreeMindNode = {
+          id: newId,
+          text: text.trim() || translate(locale, 'mindMap.newNode'),
+          link: trimmedLink,
+          position: childPosition,
+          style: 'fork',
+          icons: [],
+          attributes: [],
+          arrowLinks: [],
+          hooks: [],
+          children: [],
+          created: now,
+          modified: now,
+        };
+
+        parent.folded = false;
+        parent.children.push(newNode);
+        createdId = newId;
+        return true;
+      });
+
+      return createdId;
+    },
+    [updateTree, locale]
+  );
+
   const addSiblingNode = useCallback(
     (targetNodeId: string) => {
       if (targetNodeId === map.root.id) {
@@ -1561,6 +1609,7 @@ export function useMindMap(locale: Locale = 'ja') {
     setEditingNodeId,
     cancelEditing,
     addChildNode,
+    addLinkedChildNode,
     addSiblingNode,
     deleteNode,
     deleteNodes,

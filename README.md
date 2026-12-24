@@ -3,13 +3,13 @@
 # forestMind 🌲
 
 [![Web デモ](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-10b981?style=for-the-badge&logo=github)](https://youichi-nakajima.github.io/forestMind/)
-[![Windows 版ダウンロード](https://img.shields.io/badge/Download-Windows%20v2.4.1-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
+[![Windows 版ダウンロード](https://img.shields.io/badge/Download-Windows%20v2.5.0-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge)](LICENSE)
 
 **FreeMind 1.0.1 互換**のモダンなマインドマップエディタです。Web ブラウザおよび **Electron デスクトップアプリ**として動作し、複数のマップを「森（Forest）」として横断的に管理・検索・リンクできるほか、思考の成長過程を音とアニメーションで再生する**思考再生（プレゼンテーション）機能**を備えています。
 
 - **[🚀 Web デモを試す](https://youichi-nakajima.github.io/forestMind/)** — インストール不要・ブラウザ上でそのまま動作（OS 言語に合わせ日英自動切替）
-- **[📦 Windows 版ダウンロード (v2.4.1)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS インストーラー（`.mm` 関連付け対応）＆ポータブル版
+- **[📦 Windows 版ダウンロード (v2.5.0)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS インストーラー（`.mm` 関連付け対応）＆ポータブル版
 - React 19 + TypeScript + Vite 製（Electron による Windows デスクトップアプリ化にも対応）
 - Web 版はサーバー不要で `localStorage` に自動保存、デスクトップ版はローカル `.mm` ファイルを直接読み書き可能
 - 既存の FreeMind / Freeplane の `.mm` ファイルをそのまま読み書き可能（`.mm` ファイル関連付け対応）
@@ -31,6 +31,13 @@
 ---
 
 ## ✨ 主な機能
+
+### 🔎 右サイドパネル「プロパティ / 検索」切替 & 検索結果からリンク作成 (v2.5.0)
+
+- **編集しながら横断検索**: 右サイドパネル上部で **「プロパティ / 検索」** タブを切り替え可能。検索タブ表示中はキャンバス上でノードをクリックしてもタブが維持され、対象ノードを見ながら別マップ／別ノードを探索できます
+- **ワンクリックでリンク・移動**: 各検索結果から **「ルートリンク」「ノードリンク」「開く」** を選択可能（ルートノードではルートリンクに一本化）。「開く」を押しても検索結果が消えないため候補の巡回がスムーズです
+- **リンク適用モードの切替トグル**: **「選択ノードに設定」**（上書きリンク）と **「子ノードとして追加」**（タイトル＆リンク付きの子ノードを連続追加）をパネル上部でいつでも切り替え可能（設定は保存）
+- **詳細検索モーダルとの使い分け**: 7列テーブル比較・ソート・CSV出力が必要なときは、検索パネルのフォルダ検索アイコンから従来の詳細検索モーダルをそのまま開けます
 
 ### 📥 iThoughts (`.itmz`) インポート & ドラッグ＆ドロップ (v2.4.0)
 
@@ -73,7 +80,7 @@
 
 ### 🎨 ノードプロパティパネル
 
-選択ノードの詳細を右側のパネルで編集できます。
+選択ノードの詳細を右サイドパネルの **「プロパティ」** タブで編集できます（v2.5.0 より上部のタブで **「検索」** タブと切り替え可能）。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -298,6 +305,8 @@ src/
 │   ├── MapFilterBar.tsx        # マップ内スポットライトフィルタバー
 │   ├── FocusBreadcrumbBar.tsx  # フォーカスモード用パンくずナビ
 │   ├── NodePropertiesPanel.tsx # ノードプロパティ編集パネル
+│   ├── RightSidePanel.tsx      # 右サイドパネル（プロパティ／検索タブ切替ラッパー）
+│   ├── SideSearchPanel.tsx     # 右サイドパネル内横断検索・ルートリンク／ノードリンク／開く操作
 │   ├── ForestOverview.tsx      # 森林ビュー（カード表示 / 俯瞰表示 / タスク一覧・横断検索）
 │   ├── ForestGraphView.tsx     # 森林俯瞰表示（樹形・季節カラー・関連ネットワーク・自動探索・インスペクタ）
 │   ├── ForestTasksView.tsx     # 森横断タスク一覧（リスト / カンバンボード・期限管理）
@@ -327,6 +336,7 @@ src/
 │   ├── bilingualAttributes.ts  # タスク属性（ステータス/優先度/期限）の日英相互変換・正規化
 │   ├── quickStyle.ts           # クイック配色・アイコン・属性ロジック
 │   ├── nodeLinks.ts            # .mm#NODE_ID / forest:// リンク解析・生成
+│   ├── sideSearchPanel.ts      # サイド検索ソース収集・ランキング検索・リンク生成・設定永続化
 │   ├── forestGraph.ts          # 樹形/季節分類・大森林レイアウト・関連ネットワーク抽出
 │   ├── relatedGraphDiscovery.ts# 関連俯瞰の未オープン .mm 再帰読込・コンテキストフォルダ自動参照
 │   ├── forestTasks.ts          # 森横断タスク抽出・フィルタ・ソート・期限計算・更新パッチ

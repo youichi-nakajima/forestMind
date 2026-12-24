@@ -351,6 +351,7 @@ export function buildForestGraph(params: {
   tabs: MapTab[];
   activeTabId?: string;
   activeForestFolder?: ActiveForestFolderData | null;
+  forestFolders?: readonly ActiveForestFolderData[];
   discoveredMaps?: DiscoveredForestMap[];
   recentFiles?: RecentFileEntry[];
   nowMs?: number;
@@ -362,6 +363,7 @@ export function buildForestGraph(params: {
     tabs,
     activeTabId,
     activeForestFolder,
+    forestFolders,
     discoveredMaps = [],
     recentFiles = [],
     nowMs = 0,
@@ -369,6 +371,12 @@ export function buildForestGraph(params: {
     focusNodeId = null,
     locale = 'ja',
   } = params;
+  const effectiveFolders: readonly ActiveForestFolderData[] =
+    forestFolders && forestFolders.length > 0
+      ? forestFolders
+      : activeForestFolder
+        ? [activeForestFolder]
+        : [];
   const untitledMap = locale === 'en' ? 'Untitled Map' : '無題マップ';
   const untitledBranch = locale === 'en' ? '(Untitled)' : '(無題)';
 
@@ -378,15 +386,18 @@ export function buildForestGraph(params: {
   }
 
   const fileModifiedByPath = new Map<string, number>();
-  if (activeForestFolder) {
-    for (const fileItem of activeForestFolder.files) {
+  for (const folder of effectiveFolders) {
+    for (const fileItem of folder.files) {
       if (
         fileItem.filePath &&
         typeof fileItem.modifiedTimeMs === 'number' &&
         Number.isFinite(fileItem.modifiedTimeMs) &&
         fileItem.modifiedTimeMs > 0
       ) {
-        fileModifiedByPath.set(normalizePathForCompare(fileItem.filePath), fileItem.modifiedTimeMs);
+        const key = normalizePathForCompare(fileItem.filePath);
+        if (!fileModifiedByPath.has(key)) {
+          fileModifiedByPath.set(key, fileItem.modifiedTimeMs);
+        }
       }
     }
   }
@@ -434,8 +445,10 @@ export function buildForestGraph(params: {
     }
   }
 
-  if (activeForestFolder) {
-    for (const fileItem of activeForestFolder.files) {
+  for (const folder of effectiveFolders) {
+    const sourceKind: ForestGraphNodeSource =
+      folder.source === 'same-folder' ? 'same-folder' : 'forest-folder';
+    for (const fileItem of folder.files) {
       const pathKey = normalizePathForCompare(fileItem.filePath);
       if (pathToGraphId.has(pathKey)) continue;
 
@@ -455,7 +468,7 @@ export function buildForestGraph(params: {
           getNodePlainText(fileItem.map.root) ||
           fileItem.fileName.replace(/\.mm$/i, '') ||
           untitledMap,
-        sourceKind: 'forest-folder',
+        sourceKind,
         isOpenTab: false,
         isActiveTab: false,
         totalNodes,

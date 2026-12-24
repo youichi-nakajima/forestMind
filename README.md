@@ -3,13 +3,13 @@
 # forestMind 🌲
 
 [![Web デモ](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-10b981?style=for-the-badge&logo=github)](https://youichi-nakajima.github.io/forestMind/)
-[![Windows 版ダウンロード](https://img.shields.io/badge/Download-Windows%20v2.4.0-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
+[![Windows 版ダウンロード](https://img.shields.io/badge/Download-Windows%20v2.4.1-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge)](LICENSE)
 
 **FreeMind 1.0.1 互換**のモダンなマインドマップエディタです。Web ブラウザおよび **Electron デスクトップアプリ**として動作し、複数のマップを「森（Forest）」として横断的に管理・検索・リンクできるほか、思考の成長過程を音とアニメーションで再生する**思考再生（プレゼンテーション）機能**を備えています。
 
 - **[🚀 Web デモを試す](https://youichi-nakajima.github.io/forestMind/)** — インストール不要・ブラウザ上でそのまま動作（OS 言語に合わせ日英自動切替）
-- **[📦 Windows 版ダウンロード (v2.4.0)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS インストーラー（`.mm` 関連付け対応）＆ポータブル版
+- **[📦 Windows 版ダウンロード (v2.4.1)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS インストーラー（`.mm` 関連付け対応）＆ポータブル版
 - React 19 + TypeScript + Vite 製（Electron による Windows デスクトップアプリ化にも対応）
 - Web 版はサーバー不要で `localStorage` に自動保存、デスクトップ版はローカル `.mm` ファイルを直接読み書き可能
 - 既存の FreeMind / Freeplane の `.mm` ファイルをそのまま読み書き可能（`.mm` ファイル関連付け対応）
@@ -37,7 +37,7 @@
 - **iThoughts 読み込み専用インポート**: Windows / macOS / iOS 版 iThoughts の `.itmz` ファイルを「開く」ダイアログ・ウィンドウへのドラッグ＆ドロップ・コマンドライン起動からそのまま読み込み可能（デスクトップ版・Web 版の両対応）
 - **安全な `.mm` 変換保存**: 読み込んだ `.itmz` は元ファイルに紐づけず未保存タブとして開き、元 `.itmz` を上書きしません。保存時は `<元ファイル名（Unicode NFC 正規化済み）>.mm` をデフォルト名として提案（macOS / iOS 由来の濁点分離 NFD ファイル名も自動正規化）
 - **高い変換再現性**: ノード階層（`floating` / `callout` / `summary` を含む）、第 1 階層の左右配置、折りたたみ、背景色（`#AARRGGBB` / `#RRGGBB`）、作成・更新日時、組み込みアイコン（`tick` / `cross` / `hand-thumb-up` / `smiley_sad`）、境界線（クラウド）、関連線（矢印リンク）、ノート、リンクを取り込み、未対応要素は安全にスキップ
-- **外部ファイルのドラッグ＆ドロップ対応**: アプリウィンドウへ `.mm` / `.xml` / `.md` / `.txt` / `.itmz` ファイルを直接ドロップして開ける導線を追加
+- **外部ファイルのドラッグ＆ドロップ対応**: アプリウィンドウへ `.mm` / `.xml` / `.md` / `.txt` / `.itmz` ファイルを直接ドロップして開ける導線を追加（デスクトップ版で `.mm` をドロップした場合は元ファイルとの紐づけを保持し、`Ctrl+S` 上書き保存・最近使ったファイル履歴に対応）
 
 ### 🌐 英語・日本語バイリンガル対応 (v2.3.0)
 
@@ -99,7 +99,7 @@
 - **森林ビュー（カード表示 / 俯瞰表示 / タスク一覧）** で全マップを一覧・俯瞰
   - **カード表示**：各マップのノード数・最大深さ・主要トピックのプレビュー、および全タブ＋登録森フォルダ横断のキーワード検索
   - **俯瞰表示**（ヘッダー切替または `Ctrl+Shift+G`）：ノード数・深さ・リンク数に応じた **6種類の樹形アイコン（若芽・若木・低木/茂み・のっぽの針葉樹・大樹・巨樹）**、更新経過日数（**今週 / 今月 / 今年 / それ以上＝もみじ色の深紅**、XML 更新日時またはファイル更新日時基準）に応じた **季節カラー**、2次元大森林レイアウト＋尾根の等高線、マップ間の `.mm` / `forest://` 発リンク・バックリンク曲線、フルスクリーン（`F` / `Esc`）、滑らかなパン＆カーソル基準ホイールズーム、**「森全体 / 関連のみ」** スコープ切替（個別マップのツールバー「関連俯瞰」またはタブメニューから直行可）、ツールバー上の **森フォルダ解除チップ（`×`）**、右側の詳細インスペクタを提供
-    - **未オープン関連マップの自動探索 (v2.2.0)**：デスクトップ版では、別タブで開いていない `.mm` リンク先を自動で再帰読み込み（`🔗` 表示）し、関連俯瞰時には登録済み森フォルダまたは同一フォルダを安全な読み取り専用で自動参照してバックリンクも表示します（書き込み許可・最近使ったファイル履歴は変更しません）
+    - **未オープン関連マップの自動探索 (v2.2.0 / v2.4.1)**：デスクトップ版では、別タブで開いていない `.mm` リンク先を自動で再帰読み込み（`🔗` 表示）し、関連俯瞰時には登録済み森フォルダまたは同一フォルダを安全な読み取り専用で自動参照してバックリンクも表示します（書き込み許可・最近使ったファイル履歴は変更しません）。**v2.4.1** では「森全体」表示でも登録済みの全森フォルダを自動表示でき、ツールバーから「すべての森フォルダ / 個別フォルダ / 開いているタブのみ」の切替・手動再スキャンが可能です
 
 ### 🧩 マップテンプレート & 森フォルダ同期 (v2.1.0)
 

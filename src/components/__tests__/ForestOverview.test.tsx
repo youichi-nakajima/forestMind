@@ -779,4 +779,90 @@ describe('ForestOverview', () => {
     expect(container.textContent).toContain('Auto Scanned Task');
     expect(container.textContent).toContain('Auto Scanned Done');
   });
+
+  it('shows maps from multiple scannedForestFolders in Graph view "all" scope and toggles back to open tabs only', async () => {
+    const openMap = makeMap('OPEN_ROOT', 'Active Open Map', 'Child');
+    const folder1Map = makeMap('F1_ROOT', 'Forest One Map', 'Child');
+    const folder2Map = makeMap('F2_ROOT', 'Forest Two Map', 'Child');
+
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(
+        <ForestOverview
+          tabs={[
+            {
+              id: 'tab_open',
+              title: 'Active Open Map',
+              filePath: 'C:\\forest1\\open.mm',
+              map: openMap,
+              past: [],
+              future: [],
+              selectedNodeId: 'OPEN_ROOT',
+            },
+          ]}
+          activeTabId="tab_open"
+          viewMode="graph"
+          graphScope="all"
+          activeForestFolder={null}
+          forestFolders={[
+            { folderPath: 'C:\\forest1', name: 'forest1', addedAt: 1 },
+            { folderPath: 'C:\\forest2', name: 'forest2', addedAt: 2 },
+          ]}
+          scannedForestFolders={[
+            {
+              folderPath: 'C:\\forest1',
+              name: 'forest1',
+              scannedAt: 100,
+              source: 'forest-folder',
+              files: [
+                {
+                  filePath: 'C:\\forest1\\one.mm',
+                  fileName: 'one.mm',
+                  relativePath: '.',
+                  map: folder1Map,
+                  fileSize: 100,
+                },
+              ],
+            },
+            {
+              folderPath: 'C:\\forest2',
+              name: 'forest2',
+              scannedAt: 100,
+              source: 'forest-folder',
+              files: [
+                {
+                  filePath: 'C:\\forest2\\two.mm',
+                  fileName: 'two.mm',
+                  relativePath: '.',
+                  map: folder2Map,
+                  fileSize: 100,
+                },
+              ],
+            },
+          ]}
+          onSelectTabAndNode={vi.fn()}
+          onNewTab={vi.fn()}
+          onCloseOverview={vi.fn()}
+        />
+      );
+    });
+
+    expect(container.textContent).toContain('Active Open Map');
+    expect(container.textContent).toContain('Forest One Map');
+    expect(container.textContent).toContain('Forest Two Map');
+
+    const scopeSelect = container.querySelector<HTMLSelectElement>(
+      '.forest-tasks-folder-control select.forest-tasks-select'
+    );
+    expect(scopeSelect).not.toBeNull();
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+      setter?.call(scopeSelect, '__tabs_only__');
+      scopeSelect?.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    expect(container.textContent).toContain('Active Open Map');
+    expect(container.textContent).not.toContain('Forest One Map');
+    expect(container.textContent).not.toContain('Forest Two Map');
+  });
 });

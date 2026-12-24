@@ -29,6 +29,7 @@ export interface ScanForestFolderResult {
 export interface ScanAllForestFoldersOptions {
   force?: boolean;
   silent?: boolean;
+  maxAgeMs?: number;
   fallbackTabFilePaths?: string[];
 }
 
@@ -369,7 +370,12 @@ export function useWorkspace(locale: Locale = 'ja') {
           if (seenTargetKeys.has(key)) continue;
           seenTargetKeys.add(key);
           if (inFlightFolderKeysRef.current.has(key)) continue;
-          if (!options?.force && cachedByKey.has(key)) continue;
+          const cached = cachedByKey.get(key);
+          if (!options?.force && cached) {
+            if (options?.maxAgeMs === undefined || Date.now() - cached.scannedAt < options.maxAgeMs) {
+              continue;
+            }
+          }
           targets.push({ folderPath, key });
         }
 
@@ -466,9 +472,10 @@ export function useWorkspace(locale: Locale = 'ja') {
         return { ok: false, scannedCount: 0 };
       }
 
-      const cachedKeys = new Set(
-        scannedForestFoldersRef.current.map(entry => normalizeWorkspacePathKey(entry.folderPath))
-      );
+      const cachedByDirKey = new Map<string, ActiveForestFolderData>();
+      for (const entry of scannedForestFoldersRef.current) {
+        cachedByDirKey.set(normalizeWorkspacePathKey(entry.folderPath), entry);
+      }
       const targets: Array<{ anchorFilePath: string; dirKey: string }> = [];
       const seenDirKeys = new Set<string>();
 
@@ -480,7 +487,12 @@ export function useWorkspace(locale: Locale = 'ja') {
         if (seenDirKeys.has(dirKey)) continue;
         seenDirKeys.add(dirKey);
         if (inFlightFolderKeysRef.current.has(dirKey)) continue;
-        if (!options?.force && cachedKeys.has(dirKey)) continue;
+        const cached = cachedByDirKey.get(dirKey);
+        if (!options?.force && cached) {
+          if (options?.maxAgeMs === undefined || Date.now() - cached.scannedAt < options.maxAgeMs) {
+            continue;
+          }
+        }
         targets.push({ anchorFilePath: filePath, dirKey });
         if (targets.length >= MAX_FALLBACK_SAME_FOLDERS) break;
       }

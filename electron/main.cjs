@@ -97,7 +97,7 @@ function readOpenFilePayload(filePath, options = {}) {
       filePath,
       fileName: path.basename(filePath),
       content: '',
-      binaryData: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+      binaryData: new Uint8Array(buf),
     };
   }
   const content = fs.readFileSync(filePath, 'utf8');

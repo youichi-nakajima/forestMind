@@ -444,4 +444,88 @@ describe('forestGraph', () => {
     ]);
     expect(relatedGraph.edges).toHaveLength(2);
   });
+
+  it('aggregates multiple forestFolders, deduplicates overlapping paths with open tabs winning, and links across folders', () => {
+    const now = 1_700_000_000_000;
+    const openMap = makeChainMap('OpenA', 1, 'C:\\folder2\\b.mm');
+    const diskDupOpen = makeChainMap('DiskDupA', 1);
+    const folder1Only = makeChainMap('Folder1Only', 1);
+    const folder2Only = makeChainMap('Folder2Only', 1, 'C:\\folder1\\only.mm');
+    const dupInFolder2 = makeChainMap('DupInFolder2', 1);
+
+    const tabs: MapTab[] = [
+      {
+        id: 'tab_open_a',
+        title: 'OpenA',
+        filePath: 'C:\\folder1\\a.mm',
+        map: openMap,
+        past: [],
+        future: [],
+        selectedNodeId: 'OpenA_n0',
+      },
+    ];
+
+    const graph = buildForestGraph({
+      tabs,
+      activeTabId: 'tab_open_a',
+      forestFolders: [
+        {
+          folderPath: 'C:\\folder1',
+          name: 'folder1',
+          scannedAt: now,
+          source: 'forest-folder',
+          files: [
+            {
+              filePath: 'C:\\folder1\\a.mm',
+              fileName: 'a.mm',
+              relativePath: '.',
+              map: diskDupOpen,
+              fileSize: 100,
+            },
+            {
+              filePath: 'C:\\folder1\\only.mm',
+              fileName: 'only.mm',
+              relativePath: '.',
+              map: folder1Only,
+              fileSize: 100,
+            },
+          ],
+        },
+        {
+          folderPath: 'C:\\folder2',
+          name: 'folder2',
+          scannedAt: now,
+          source: 'same-folder',
+          files: [
+            {
+              filePath: 'C:\\folder1\\only.mm',
+              fileName: 'only.mm',
+              relativePath: '.',
+              map: dupInFolder2,
+              fileSize: 100,
+            },
+            {
+              filePath: 'C:\\folder2\\b.mm',
+              fileName: 'b.mm',
+              relativePath: '.',
+              map: folder2Only,
+              fileSize: 100,
+            },
+          ],
+        },
+      ],
+      scope: 'all',
+      nowMs: now,
+    });
+
+    expect(graph.nodes.map(n => n.title).sort()).toEqual([
+      'Folder1Only Root',
+      'Folder2Only Root',
+      'OpenA Root',
+    ]);
+    expect(graph.nodes.find(n => n.title === 'OpenA Root')?.sourceKind).toBe('open-tab');
+    expect(graph.nodes.find(n => n.title === 'Folder1Only Root')?.sourceKind).toBe('forest-folder');
+    expect(graph.nodes.find(n => n.title === 'Folder2Only Root')?.sourceKind).toBe('same-folder');
+    expect(graph.edges).toHaveLength(2);
+  });
 });

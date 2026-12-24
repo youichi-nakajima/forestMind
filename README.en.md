@@ -3,13 +3,13 @@ English | [日本語](README.md)
 # forestMind 🌲
 
 [![Live Web Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-10b981?style=for-the-badge&logo=github)](https://youichi-nakajima.github.io/forestMind/)
-[![Download Windows](https://img.shields.io/badge/Download-Windows%20v2.4.0-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
+[![Download Windows](https://img.shields.io/badge/Download-Windows%20v2.4.1-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge)](LICENSE)
 
 A modern **FreeMind 1.0.1 compatible** mind map editor. Running both in the browser and as an **Electron desktop app**, it lets you manage, search, and link multiple maps as a "Forest", and replay the growth of your ideas with sound and animation via **Presentation Mode**.
 
 - **[🚀 Try Live Web Demo](https://youichi-nakajima.github.io/forestMind/)** — no install required, runs right in your browser
-- **[📦 Download Windows App (v2.4.0)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS installer (`.mm` file association) & portable executable
+- **[📦 Download Windows App (v2.4.1)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS installer (`.mm` file association) & portable executable
 - Built with React 19 + TypeScript + Vite (with Electron packaging for Windows desktop)
 - **Bilingual UI (English & Japanese)**: auto-detects OS/browser locale with an `Auto / English / 日本語` switcher in the About modal
 - Web version stores data locally in `localStorage` without any server; Desktop version reads and writes local `.mm` files directly
@@ -38,7 +38,7 @@ A modern **FreeMind 1.0.1 compatible** mind map editor. Running both in the brow
 - **Read-Only iThoughts Import**: Open `.itmz` mind maps created in iThoughts (Windows / macOS / iOS) via the Open dialog, window drag-and-drop, or command-line launch (supported on both Desktop and Web)
 - **Safe `.mm` Save Flow**: Imported `.itmz` maps open as unsaved tabs detached from the original `.itmz` path so the source file is never overwritten, suggesting `<original name (Unicode NFC normalized)>.mm` when saving (handling macOS/iOS NFD filenames cleanly)
 - **Rich Structure Mapping**: Preserves topic hierarchy (including floating, callout, and summary topics), depth-1 left/right side positioning, folded state, background colors (`#AARRGGBB` / `#RRGGBB`), timestamps, mapped icons (`tick` / `cross` / `hand-thumb-up` / `smiley_sad`), boundaries (clouds), relationships (arrow links), notes, and links while safely ignoring unsupported elements
-- **Window File Drag-and-Drop**: Drag and drop `.mm`, `.xml`, `.md`, `.txt`, or `.itmz` files directly onto the app window to open them
+- **Window File Drag-and-Drop**: Drag and drop `.mm`, `.xml`, `.md`, `.txt`, or `.itmz` files directly onto the app window to open them (on Desktop, dropping `.mm` files preserves the file path for direct `Ctrl+S` overwrite saving and Recent Files history)
 
 ### 🌐 Bilingual UI — English & Japanese (v2.3.0)
 
@@ -97,7 +97,7 @@ Edit details of the selected node in the right-side inspector:
 - **Forest View (`Cards` / `Graph` / `Tasks`)**:
   - **Cards View**: node count, max depth, main topic preview, and deduplicated cross-search across open tabs and active Forest Folders
   - **Forest Overview Map** (toggled inside Forest View or via `Ctrl+Shift+G`): **6 botanical tree SVG species** classified by scale/depth/hub links, 4-stage rolling **Season Colors** (this week / this month / this year / older than 1 year in deep maple red, using XML timestamps or OS file mtime), 2D great-forest layout with topographic ridge waves, fullscreen mode (`F` / `Esc`), smooth pan & cursor-anchored wheel zoom, **Full Forest vs. Related Network** scope toggle (with one-click entry from the map toolbar or tab context menu), active Forest Folder clear chip, and a right-side inspector panel
-    - **Auto-Discovery of Unopened Related Maps (v2.2.0)**: in the Desktop app, unopened `.mm` link targets are automatically loaded recursively (`🔗` icon), and Related Overview safely scans the matching registered Forest Folder or lightweight same-folder context (read-only, without altering write permissions or recent files) to surface backlinks from unopened files
+    - **Auto-Discovery of Unopened Related Maps (v2.2.0 / v2.4.1)**: in the Desktop app, unopened `.mm` link targets are automatically loaded recursively (`🔗` icon), and Related Overview safely scans the matching registered Forest Folder or lightweight same-folder context (read-only, without altering write permissions or recent files) to surface backlinks from unopened files. In **v2.4.1**, **All** scope also auto-loads all registered Forest Folders with a toolbar folder selector (**All Forest Folders** / individual folder / **Open tabs only**) and rescan button
 
 ### 🧩 Map Templates & Forest `_templates/` Sync (v2.1.0)
 

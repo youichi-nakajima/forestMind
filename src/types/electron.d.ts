@@ -181,6 +181,7 @@ export interface ElectronAPI {
   setLanguageSetting?: (setting: ElectronLanguageSetting) => Promise<ElectronLanguageSettingPayload>;
   getInitialFile: () => Promise<ElectronFilePayload | null>;
   onOpenFile: (callback: (payload: ElectronFilePayload) => void) => () => void;
+  getPathForFile?: (file: File) => string;
   openMmFile: () => Promise<ElectronFilePayload | null>;
   readFileByPath: (targetPath: string, baseFilePath?: string) => Promise<ElectronReadPathResult>;
   readMmFileForGraph?: (

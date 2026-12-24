@@ -65,7 +65,7 @@ describe('AboutModal', () => {
     await renderModal({ isOpen: true });
 
     expect(container.textContent).toContain('forestMind');
-    expect(container.textContent).toContain('v2.4.0');
+    expect(container.textContent).toContain('v2.4.1');
     expect(container.textContent).toContain('MIT License');
     expect(container.textContent).toContain('Web ブラウザ');
 
@@ -171,7 +171,7 @@ describe('AboutModal', () => {
     window.electronAPI = {
       isElectron: true,
       getAppInfo: vi.fn().mockResolvedValue({
-        version: '2.4.0',
+        version: '2.4.1',
         electron: '45.8.1',
         chrome: '134.0.0.0',
         node: '22.14.0',

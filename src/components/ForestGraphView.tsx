@@ -2,7 +2,12 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useI18n } from '../i18n/context';
 import type { Locale } from '../i18n';
 import type { MapTab } from '../hooks/useMindMap';
-import type { ActiveForestFolderData, RecentFileEntry } from '../types/workspace';
+import type {
+  ActiveForestFolderData,
+  ForestFolderEntry,
+  RecentFileEntry,
+} from '../types/workspace';
+import { normalizeWorkspacePathKey } from '../utils/workspaceStorage';
 import {
   buildForestGraph,
   DEFAULT_CANOPY_PALETTE,
@@ -31,16 +36,28 @@ import {
   Palette,
   PanelRightClose,
   PanelRightOpen,
+  RefreshCw,
   Trash2,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 
+const SCOPE_ALL_FOLDERS = '__all__';
+const SCOPE_TABS_ONLY = '__tabs_only__';
+const EMPTY_SCANNED_FOLDERS: ActiveForestFolderData[] = [];
+const EMPTY_FOREST_FOLDERS: ForestFolderEntry[] = [];
+
 interface ForestGraphViewProps {
   tabs: MapTab[];
   activeTabId: string;
   activeForestFolder?: ActiveForestFolderData | null;
+  scannedForestFolders?: ActiveForestFolderData[];
+  forestFolders?: ForestFolderEntry[];
+  isScanningForestFolder?: boolean;
+  isScanningAllForestFolders?: boolean;
+  onSelectForestFolder?: (folderPath: string) => void;
+  onRescanAllForestFolders?: () => void;
   recentFiles?: RecentFileEntry[];
   scope?: 'all' | 'related';
   onScopeChange?: (scope: 'all' | 'related') => void;
@@ -75,6 +92,12 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
   tabs,
   activeTabId,
   activeForestFolder = null,
+  scannedForestFolders = EMPTY_SCANNED_FOLDERS,
+  forestFolders = EMPTY_FOREST_FOLDERS,
+  isScanningForestFolder = false,
+  isScanningAllForestFolders = false,
+  onSelectForestFolder,
+  onRescanAllForestFolders,
   recentFiles = [],
   scope: controlledScope,
   onScopeChange,
@@ -88,6 +111,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
   const [useSeasonColors, setUseSeasonColors] = useState(true);
   const [internalScope, setInternalScope] = useState<'all' | 'related'>('all');
   const scope = controlledScope ?? internalScope;
+  const [folderScopeMode, setFolderScopeMode] = useState<'auto' | 'tabs-only'>('auto');
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [lockedAnchorNodeId, setLockedAnchorNodeId] = useState<string | null>(
     scopeFocusNodeId
@@ -132,6 +156,14 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
     onScopeChange?.(nextScope);
   };
 
+  const effectiveGraphFolders = useMemo<ActiveForestFolderData[]>(() => {
+    if (folderScopeMode === 'tabs-only') return [];
+    if (activeForestFolder) return [activeForestFolder];
+    return scannedForestFolders;
+  }, [folderScopeMode, activeForestFolder, scannedForestFolders]);
+
+  const isScanningAnyFolder = isScanningForestFolder || isScanningAllForestFolders;
+
   useEffect(() => {
     const readMmFile = window.electronAPI?.readMmFileForGraph;
     const scanContextFolder = window.electronAPI?.scanContextFolderForGraph;
@@ -146,6 +178,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
           tabs,
           activeTabId,
           activeForestFolder,
+          forestFolders: effectiveGraphFolders,
           scope,
           anchorNodeId: effectiveAnchorNodeId,
           readMmFile,
@@ -166,7 +199,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
     return () => {
       controller.abort();
     };
-  }, [tabs, activeTabId, activeForestFolder, scope, effectiveAnchorNodeId]);
+  }, [tabs, activeTabId, activeForestFolder, effectiveGraphFolders, scope, effectiveAnchorNodeId]);
 
   const autoDiscoveryPillText = useMemo(() => {
     const parts: string[] = [];
@@ -198,6 +231,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
         tabs,
         activeTabId,
         activeForestFolder,
+        forestFolders: effectiveGraphFolders,
         discoveredMaps: discoveryResult.discoveredMaps,
         recentFiles,
         nowMs,
@@ -209,6 +243,7 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
       tabs,
       activeTabId,
       activeForestFolder,
+      effectiveGraphFolders,
       discoveryResult.discoveredMaps,
       recentFiles,
       nowMs,
@@ -432,7 +467,73 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
             </button>
           </div>
 
-          {activeForestFolder && (
+          {forestFolders.length > 0 ? (
+            <div className="forest-tasks-folder-control">
+              <select
+                className="forest-tasks-select"
+                aria-label={t('forestTasks.selectFolderAria')}
+                value={
+                  folderScopeMode === 'tabs-only'
+                    ? SCOPE_TABS_ONLY
+                    : activeForestFolder
+                      ? activeForestFolder.folderPath
+                      : SCOPE_ALL_FOLDERS
+                }
+                disabled={isScanningForestFolder}
+                onChange={e => {
+                  const val = e.target.value;
+                  if (val === SCOPE_TABS_ONLY) {
+                    setFolderScopeMode('tabs-only');
+                  } else if (val === SCOPE_ALL_FOLDERS) {
+                    setFolderScopeMode('auto');
+                    onClearActiveForestFolder?.();
+                  } else {
+                    setFolderScopeMode('auto');
+                    onSelectForestFolder?.(val);
+                  }
+                }}
+              >
+                <option value={SCOPE_ALL_FOLDERS}>
+                  {t('forestTasks.allFoldersOption', { count: forestFolders.length })}
+                </option>
+                {forestFolders.map(folder => (
+                  <option key={folder.folderPath} value={folder.folderPath}>
+                    📁 {folder.name}
+                  </option>
+                ))}
+                {activeForestFolder &&
+                  !forestFolders.some(
+                    f =>
+                      normalizeWorkspacePathKey(f.folderPath) ===
+                      normalizeWorkspacePathKey(activeForestFolder.folderPath)
+                  ) && (
+                    <option value={activeForestFolder.folderPath}>
+                      📁 {activeForestFolder.name}
+                    </option>
+                  )}
+                <option value={SCOPE_TABS_ONLY}>{t('forestTasks.openTabsOnlyOption')}</option>
+              </select>
+              {folderScopeMode !== 'tabs-only' &&
+                (activeForestFolder ? onSelectForestFolder : onRescanAllForestFolders) && (
+                  <button
+                    type="button"
+                    className="forest-tasks-rescan-btn"
+                    aria-label={t('forestTasks.rescanFolderAria')}
+                    title={t('forestTasks.rescanFolderAria')}
+                    disabled={isScanningAnyFolder}
+                    onClick={() => {
+                      if (activeForestFolder) {
+                        onSelectForestFolder?.(activeForestFolder.folderPath);
+                      } else {
+                        onRescanAllForestFolders?.();
+                      }
+                    }}
+                  >
+                    <RefreshCw size={13} className={isScanningAnyFolder ? 'spin' : ''} />
+                  </button>
+                )}
+            </div>
+          ) : activeForestFolder ? (
             <div className="forest-active-folder-pill" title={activeForestFolder.folderPath}>
               <Folder size={13} />
               <span>{activeForestFolder.name}</span>
@@ -448,15 +549,36 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
                 </button>
               )}
             </div>
+          ) : (
+            folderScopeMode === 'auto' &&
+            scannedForestFolders.length > 0 && (
+              <div
+                className="forest-auto-discovery-pill"
+                title={scannedForestFolders.map(f => f.folderPath).join('\n')}
+              >
+                <Folder size={13} />
+                <span>
+                  {scannedForestFolders.length === 1
+                    ? scannedForestFolders[0].source === 'same-folder'
+                      ? t('forestGraph.sameFolderRef', { name: scannedForestFolders[0].name })
+                      : t('forestGraph.autoRefFolder', { name: scannedForestFolders[0].name })
+                    : t('forestGraph.autoRefFoldersMulti', { count: scannedForestFolders.length })}
+                </span>
+              </div>
+            )
           )}
 
-          {isDiscoveringRelated ? (
+          {isScanningAnyFolder ? (
+            <div className="forest-discovery-loading-pill" role="status">
+              <span>{t('forestGraph.scanningFolders')}</span>
+            </div>
+          ) : isDiscoveringRelated ? (
             <div className="forest-discovery-loading-pill" role="status">
               <span>{t('forestGraph.discovering')}</span>
             </div>
           ) : (
-            !activeForestFolder &&
-            autoDiscoveryPillText && (
+            effectiveGraphFolders.length === 0 &&
+            autoDiscoveryPillText ? (
               <div
                 className="forest-auto-discovery-pill"
                 title={
@@ -467,6 +589,17 @@ export const ForestGraphView: React.FC<ForestGraphViewProps> = ({
                 <Folder size={13} />
                 <span>{autoDiscoveryPillText}</span>
               </div>
+            ) : (
+              discoveryResult.linkedFileCount > 0 && (
+                <div
+                  className="forest-auto-discovery-pill"
+                  title={t('forestGraph.autoLoadTooltip')}
+                >
+                  <span>
+                    {t('forestGraph.linkedStandalone', { count: discoveryResult.linkedFileCount })}
+                  </span>
+                </div>
+              )
             )
           )}
 

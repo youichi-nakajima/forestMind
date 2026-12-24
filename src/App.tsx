@@ -938,8 +938,39 @@ export const App: React.FC = () => {
     if (!files || files.length === 0) return;
 
     void (async () => {
+      const api = window.electronAPI;
       for (const file of Array.from(files)) {
         const lowerName = file.name.toLowerCase();
+        if (api?.getPathForFile && api.readFileByPath) {
+          let droppedPath = '';
+          try {
+            droppedPath = api.getPathForFile(file) || '';
+          } catch {
+            droppedPath = '';
+          }
+          if (droppedPath && /\.(mm|md|txt|itmz)$/i.test(droppedPath)) {
+            const res = await api.readFileByPath(droppedPath);
+            if (res.ok && res.filePath && (res.content !== undefined || res.binaryData)) {
+              const isItmz = handleElectronFilePayload({
+                filePath: res.filePath,
+                fileName: res.fileName,
+                content: res.content,
+                binaryData: res.binaryData,
+              });
+              setFocusedNodeId(null);
+              if (!isItmz) {
+                setIsForestViewOpen(false);
+                showToast(t('app.toastOpenedMap', { name: res.fileName || res.filePath }));
+              }
+              void refreshWorkspace();
+              continue;
+            }
+            if (!res.ok) {
+              showToast(t('app.toastOpenLinkFailed', { path: res.resolvedPath || droppedPath }));
+              continue;
+            }
+          }
+        }
         if (lowerName.endsWith('.itmz')) {
           const buf = await file.arrayBuffer();
           handleImportItmzBytes(new Uint8Array(buf), file.name);
@@ -1284,14 +1315,17 @@ export const App: React.FC = () => {
     return Array.from(paths).sort().join('\n');
   }, [tabs]);
 
+  const FOREST_AUTO_RESCAN_INTERVAL_MS = 30_000;
+
   useEffect(() => {
     if (!isForestViewOpen) return;
     const fallbackTabFilePaths = openTabMmPathsKey ? openTabMmPathsKey.split('\n') : [];
     const hasCache = scannedForestFoldersLengthRef.current > 0;
-    if (forestViewMode === 'tasks' && hasCache) {
+    if ((forestViewMode === 'tasks' || forestViewMode === 'graph') && hasCache) {
       void scanAllForestFolders({
-        force: true,
+        force: false,
         silent: true,
+        maxAgeMs: FOREST_AUTO_RESCAN_INTERVAL_MS,
         fallbackTabFilePaths,
       });
     } else {
@@ -2278,7 +2312,7 @@ export const App: React.FC = () => {
             viewMode={forestViewMode}
             onViewModeChange={mode => {
               setForestViewMode(mode);
-              if (mode === 'cards') {
+              if (mode !== 'graph') {
                 setGraphScope('all');
                 setGraphScopeRootTabId(null);
               }

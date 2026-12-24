@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
@@ -11,6 +11,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('app:openFile', listener);
     return () => ipcRenderer.removeListener('app:openFile', listener);
   },
+  getPathForFile: file =>
+    webUtils && typeof webUtils.getPathForFile === 'function'
+      ? webUtils.getPathForFile(file)
+      : '',
   openMmFile: () => ipcRenderer.invoke('dialog:openMmFile'),
   readFileByPath: (targetPath, baseFilePath) =>
     ipcRenderer.invoke('file:readByPath', targetPath, baseFilePath),

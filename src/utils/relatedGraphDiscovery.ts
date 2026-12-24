@@ -30,6 +30,7 @@ export interface DiscoverRelatedForestMapsParams {
   tabs: MapTab[];
   activeTabId?: string;
   activeForestFolder?: ActiveForestFolderData | null;
+  forestFolders?: readonly ActiveForestFolderData[];
   scope: 'all' | 'related';
   anchorNodeId?: string | null;
   readMmFile?: (
@@ -143,6 +144,7 @@ export async function discoverRelatedForestMaps(
     tabs,
     activeTabId,
     activeForestFolder = null,
+    forestFolders,
     scope,
     anchorNodeId = null,
     readMmFile,
@@ -151,6 +153,12 @@ export async function discoverRelatedForestMaps(
     maxLinkDepth = DEFAULT_MAX_LINK_DEPTH,
     signal,
   } = params;
+  const effectiveFolders: readonly ActiveForestFolderData[] =
+    forestFolders && forestFolders.length > 0
+      ? forestFolders
+      : activeForestFolder
+        ? [activeForestFolder]
+        : [];
 
   if (signal?.aborted) {
     return EMPTY_RELATED_DISCOVERY;
@@ -185,8 +193,8 @@ export async function discoverRelatedForestMaps(
     }
   }
 
-  if (activeForestFolder) {
-    for (const fileItem of activeForestFolder.files) {
+  for (const folder of effectiveFolders) {
+    for (const fileItem of folder.files) {
       if (!fileItem.filePath) continue;
       const pathKey = normalizePathForCompare(fileItem.filePath);
       if (!pathKey || knownByPath.has(pathKey)) continue;
@@ -222,7 +230,7 @@ export async function discoverRelatedForestMaps(
     scope === 'related' &&
     anchorEntry?.filePath &&
     scanContextFolder &&
-    !(activeForestFolder && isPathWithinFolder(anchorEntry.filePath, activeForestFolder.folderPath))
+    !effectiveFolders.some(folder => isPathWithinFolder(anchorEntry!.filePath!, folder.folderPath))
   ) {
     try {
       const res = await scanContextFolder(anchorEntry.filePath);

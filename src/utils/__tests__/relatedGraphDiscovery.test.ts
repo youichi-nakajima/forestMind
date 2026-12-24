@@ -280,4 +280,32 @@ describe('relatedGraphDiscovery', () => {
     expect(scanContextFolder).not.toHaveBeenCalled();
     expect(readMmFile).not.toHaveBeenCalled();
   });
+
+  it('skips redundant scanContextFolder when anchor file is inside any provided forestFolders entry', async () => {
+    const scanContextFolder = vi.fn();
+    const tabs = [makeTab('tab_b', 'Map B', 'C:\\forest2\\b.mm')];
+
+    await discoverRelatedForestMaps({
+      tabs,
+      activeTabId: 'tab_b',
+      scope: 'related',
+      forestFolders: [
+        {
+          folderPath: 'C:\\forest1',
+          name: 'forest1',
+          scannedAt: 100,
+          files: [],
+        },
+        {
+          folderPath: 'C:\\forest2',
+          name: 'forest2',
+          scannedAt: 100,
+          files: [],
+        },
+      ],
+      scanContextFolder,
+    });
+
+    expect(scanContextFolder).not.toHaveBeenCalled();
+  });
 });

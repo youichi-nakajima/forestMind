@@ -3,13 +3,13 @@ English | [日本語](README.md)
 # forestMind 🌲
 
 [![Live Web Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-10b981?style=for-the-badge&logo=github)](https://youichi-nakajima.github.io/forestMind/)
-[![Download Windows](https://img.shields.io/badge/Download-Windows%20v2.5.1-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
+[![Download Windows](https://img.shields.io/badge/Download-Windows%20v2.6.0-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge)](LICENSE)
 
 A modern **FreeMind 1.0.1 compatible** mind map editor. Running both in the browser and as an **Electron desktop app**, it lets you manage, search, and link multiple maps as a "Forest", and replay the growth of your ideas with sound and animation via **Presentation Mode**.
 
 - **[🚀 Try Live Web Demo](https://youichi-nakajima.github.io/forestMind/)** — no install required, runs right in your browser
-- **[📦 Download Windows App (v2.5.1)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS installer (`.mm` file association) & portable executable
+- **[📦 Download Windows App (v2.6.0)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS installer (`.mm` file association) & portable executable
 - Built with React 19 + TypeScript + Vite (with Electron packaging for Windows desktop)
 - **Bilingual UI (English & Japanese)**: auto-detects OS/browser locale with an `Auto / English / 日本語` switcher in the About modal
 - Web version stores data locally in `localStorage` without any server; Desktop version reads and writes local `.mm` files directly
@@ -32,6 +32,13 @@ A modern **FreeMind 1.0.1 compatible** mind map editor. Running both in the brow
 ---
 
 ## ✨ Key Features
+
+### 💾 Auto-Save & External Conflict Detection (v2.6.0)
+
+- **Auto-Save Toggle in About Modal**: Open the About modal from the top-left `forestMind` logo (or `Ctrl+,`) to toggle **Auto-save (ON by default)** alongside the language switcher (`Auto` / `English` / `日本語`)
+- **Desktop Auto-Save**: Automatically saves linked `.mm` files after editing stops (1.5 s debounce), on tab switch, on window blur, and before closing tabs or quitting (with Undo history expanded to 100 entries)
+- **External Change Conflict Detection**: Tracks SHA-256 content hashes at load and save time; if a file was modified externally (e.g., via cloud sync or another app), saving halts and offers **Reload Latest from Disk**, **Save As New File**, or **Overwrite with Local Changes**
+- **Editing Improvements**: Switch root child nodes (depth 1) between left and right subtrees with `Alt + ← / →`, and clicking the canvas background while editing node text now commits your edit instead of discarding it
 
 ### 🔎 Switchable Right Side Panel — Properties / Search & Link Actions (v2.5.0)
 
@@ -61,7 +68,7 @@ A modern **FreeMind 1.0.1 compatible** mind map editor. Running both in the brow
 - Keyboard-first fast node creation, editing, and navigation ([Keyboard Shortcuts](#-keyboard-shortcuts))
 - **Copy / Cut / Paste** (`Ctrl+C` / `Ctrl+X` / `Ctrl+V`): supports internal subtree cloning as well as pasting external Markdown bullet lists directly into a tree
 - **Quick Duplicate** (`Ctrl+D`): clone the selected subtree right below itself
-- **Keyboard Reordering** (`Alt+↑` / `Alt+↓`): reorder sibling nodes without touching the mouse
+- **Keyboard Reordering & Side Switching** (`Alt+↑` / `Alt+↓`, `Alt+←` / `Alt+→`): reorder sibling nodes or move depth-1 root children between left and right without touching the mouse
 - **Drag & Drop Visual Guide**: highlights the drop target with a badge and glow to prevent mistakes
 - **Dark Theme**: one-click toggle between light and dark modes from the toolbar (🌙 / ☀️)
 - **Quick Styling, Icons, Attribute Tags & Due Dates**: press `1`–`6` to apply/toggle color presets (`0` to clear), `Alt+1`–`9` for built-in icons, or `Q` / `Ctrl+K` to open the floating palette for priority/status attribute tags and due date presets (`Today` / `Tomorrow` / `+7 days` / date picker / clear) across single or `Ctrl+Click` multi-selected nodes (with automatic high-contrast dark mode rendering)

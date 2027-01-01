@@ -40,6 +40,9 @@ describe('AboutModal', () => {
     isOpen: boolean;
     onClose?: () => void;
     onOpenHelp?: () => void;
+    autoSaveEnabled?: boolean;
+    onToggleAutoSave?: (enabled: boolean) => void;
+    isElectron?: boolean;
   }) => {
     if (!root) {
       root = createRoot(container);
@@ -50,6 +53,9 @@ describe('AboutModal', () => {
           isOpen={props.isOpen}
           onClose={props.onClose ?? vi.fn()}
           onOpenHelp={props.onOpenHelp}
+          autoSaveEnabled={props.autoSaveEnabled}
+          onToggleAutoSave={props.onToggleAutoSave}
+          isElectron={props.isElectron}
         />
       );
       await Promise.resolve();
@@ -65,7 +71,7 @@ describe('AboutModal', () => {
     await renderModal({ isOpen: true });
 
     expect(container.textContent).toContain('forestMind');
-    expect(container.textContent).toContain('v2.5.1');
+    expect(container.textContent).toContain('v2.6.0');
     expect(container.textContent).toContain('MIT License');
     expect(container.textContent).toContain('Web ブラウザ');
 
@@ -238,5 +244,34 @@ describe('AboutModal', () => {
     expect(setLanguageSetting).toHaveBeenCalledWith('ja');
 
     window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+  });
+
+  it('toggles auto-save switch inside AboutModal and shows web hint only outside Electron', async () => {
+    const onToggleAutoSave = vi.fn();
+    await renderModal({
+      isOpen: true,
+      autoSaveEnabled: true,
+      onToggleAutoSave,
+      isElectron: false,
+    });
+
+    const toggle = container.querySelector<HTMLButtonElement>('button[role="switch"]');
+    expect(toggle).not.toBeNull();
+    expect(toggle?.getAttribute('aria-checked')).toBe('true');
+    expect(container.querySelector('.about-autosave-hint')).not.toBeNull();
+
+    await act(async () => {
+      toggle!.click();
+    });
+    expect(onToggleAutoSave).toHaveBeenCalledWith(false);
+
+    await renderModal({
+      isOpen: true,
+      autoSaveEnabled: false,
+      onToggleAutoSave,
+      isElectron: true,
+    });
+    expect(container.querySelector<HTMLButtonElement>('button[role="switch"]')?.getAttribute('aria-checked')).toBe('false');
+    expect(container.querySelector('.about-autosave-hint')).toBeNull();
   });
 });

@@ -3,13 +3,13 @@
 # forestMind 🌲
 
 [![Web デモ](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-10b981?style=for-the-badge&logo=github)](https://youichi-nakajima.github.io/forestMind/)
-[![Windows 版ダウンロード](https://img.shields.io/badge/Download-Windows%20v2.5.1-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
+[![Windows 版ダウンロード](https://img.shields.io/badge/Download-Windows%20v2.6.0-0ea5e9?style=for-the-badge&logo=windows)](https://github.com/youichi-nakajima/forestMind/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge)](LICENSE)
 
 **FreeMind 1.0.1 互換**のモダンなマインドマップエディタです。Web ブラウザおよび **Electron デスクトップアプリ**として動作し、複数のマップを「森（Forest）」として横断的に管理・検索・リンクできるほか、思考の成長過程を音とアニメーションで再生する**思考再生（プレゼンテーション）機能**を備えています。
 
 - **[🚀 Web デモを試す](https://youichi-nakajima.github.io/forestMind/)** — インストール不要・ブラウザ上でそのまま動作（OS 言語に合わせ日英自動切替）
-- **[📦 Windows 版ダウンロード (v2.5.1)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS インストーラー（`.mm` 関連付け対応）＆ポータブル版
+- **[📦 Windows 版ダウンロード (v2.6.0)](https://github.com/youichi-nakajima/forestMind/releases/latest)** — NSIS インストーラー（`.mm` 関連付け対応）＆ポータブル版
 - React 19 + TypeScript + Vite 製（Electron による Windows デスクトップアプリ化にも対応）
 - Web 版はサーバー不要で `localStorage` に自動保存、デスクトップ版はローカル `.mm` ファイルを直接読み書き可能
 - 既存の FreeMind / Freeplane の `.mm` ファイルをそのまま読み書き可能（`.mm` ファイル関連付け対応）
@@ -31,6 +31,13 @@
 ---
 
 ## ✨ 主な機能
+
+### 💾 自動保存・外部変更の競合検知 (v2.6.0)
+
+- **アバウト画面に自動保存切替を統合**: 左上の `forestMind` ロゴ（または `Ctrl+,`）から開くアバウト画面で、表示言語（`Auto` / `English` / `日本語`）とあわせて **自動保存（デフォルト ON）** を切り替え可能
+- **自動保存（デスクトップ版）**: 保存済みの `.mm` ファイルを、編集停止後（1.5 秒）・タブ切替・ウィンドウ非アクティブ・タブ閉じ／アプリ終了時に自動で保存（Undo 履歴も最大 100 件に拡張）
+- **外部変更の競合検知**: 読み込み時・保存時の内容ハッシュ（SHA-256）を比較し、クラウド同期や他アプリで外部更新されていた場合は上書きを中止。「ディスク最新版を再読み込み / 別名で保存 / ローカル内容で上書き」から安全に選択可能
+- **編集操作の改善**: `Alt + ← / →` でルート直下（第 1 階層）子ノードの左右をサブツリーごと切り替え可能になり、ノードのテキスト編集中にキャンバス背景をクリックしても編集内容が確定されるよう修正
 
 ### 🔎 右サイドパネル「プロパティ / 検索」切替 & 検索結果からリンク作成 (v2.5.0)
 
@@ -60,7 +67,7 @@
 - キーボード主体の高速なノード作成・編集・移動（[ショートカット一覧](#-キーボードショートカット)）
 - **ノードのコピー・カット・ペースト**（`Ctrl+C` / `Ctrl+X` / `Ctrl+V`）：内部ノード複製に加え、外部の Markdown 箇条書きテキストを貼り付けて自動でツリー展開可能
 - **ノードの即時複製**（`Ctrl+D`）：同じ階層の直下にサブツリーごとクローン
-- **キーボード並び替え**（`Alt+↑` / `Alt+↓`）：マウスを使わず兄弟ノードの順番をクイック入れ替え
+- **キーボード並び替え・左右切替**（`Alt+↑` / `Alt+↓`・`Alt+←` / `Alt+→`）：マウスを使わず兄弟ノードの順番やルート直下（第 1 階層）の子ノードの左右配置をクイック切り替え
 - **ドラッグ＆ドロップの視覚ガイド**：移動先ノードに「➕ 子ノードとして移動」バッジと光彩を表示し、誤操作を防止
 - **ダークテーマ対応**：ツールバーの 🌙 / ☀️ ボタンで、目に優しい洗練されたダークモードへワンクリック切り替え
 - **クイック色分け・アイコン・タグ付け・期限設定**：`1`〜`6` キーでクイック配色（`0` でクリア）、`Alt+1`〜`9` で組み込みアイコン、`Q` / `Ctrl+K` のフローティングパレットから定型属性タグ（優先度・ステータス）および期限（今日 / 明日 / +7日 / 日付選択 / クリア）を連続適用でき、`Ctrl+クリック` の複数選択にも対応（ライト／ダーク双方で高コントラスト表示）

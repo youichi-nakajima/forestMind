@@ -8831,3 +8831,235 @@ body {
   border-color: #60a5fa;
   color: #eff6ff;
 }
+
+/* =========================================================
+ * About Auto-Save Switch & File Conflict Modal (v2.6.0)
+ * ========================================================= */
+.about-autosave-row {
+  align-items: flex-start;
+  padding-top: 2px;
+}
+
+.about-autosave-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.about-autosave-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.about-autosave-hint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #b45309;
+}
+
+.settings-switch {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background-color: #cbd5e1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.settings-switch.checked {
+  background-color: #10b981;
+  border-color: #059669;
+}
+
+.settings-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+  transition: transform 0.16s ease;
+}
+
+.settings-switch.checked .settings-switch-thumb {
+  transform: translateX(18px);
+}
+
+.conflict-modal-dialog {
+  max-width: 520px;
+}
+
+.conflict-modal-icon {
+  color: #d97706;
+}
+
+.conflict-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.conflict-description {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-main);
+}
+
+.conflict-file-info {
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.conflict-meta-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.conflict-meta-label {
+  color: #92400e;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.conflict-meta-value {
+  color: #78350f;
+  text-align: right;
+  word-break: break-all;
+}
+
+.conflict-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.conflict-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background-color: #ffffff;
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.conflict-action-btn:hover {
+  background-color: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.conflict-action-btn.primary {
+  background-color: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e40af;
+}
+
+.conflict-action-btn.primary:hover {
+  background-color: #dbeafe;
+  border-color: #60a5fa;
+}
+
+.conflict-action-btn.danger {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.conflict-action-btn.danger:hover {
+  background-color: #fee2e2;
+  border-color: #f87171;
+}
+
+.conflict-action-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.conflict-action-text strong {
+  font-size: 13px;
+}
+
+.conflict-action-text span {
+  font-size: 11.5px;
+  opacity: 0.85;
+}
+
+/* Dark Theme: About Auto-Save & Conflict Modal */
+.app-container.theme-dark .about-autosave-desc {
+  color: #94a3b8;
+}
+
+.app-container.theme-dark .about-autosave-hint {
+  color: #fbbf24;
+}
+
+.app-container.theme-dark .settings-switch {
+  background-color: #334155;
+  border-color: #475569;
+}
+
+.app-container.theme-dark .settings-switch.checked {
+  background-color: #059669;
+  border-color: #10b981;
+}
+
+.app-container.theme-dark .conflict-file-info {
+  background-color: rgba(217, 119, 6, 0.14);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.app-container.theme-dark .conflict-meta-label {
+  color: #fde68a;
+}
+
+.app-container.theme-dark .conflict-meta-value {
+  color: #fef3c7;
+}
+
+.app-container.theme-dark .conflict-action-btn {
+  background-color: #1f2937;
+  border-color: #374151;
+  color: #f1f5f9;
+}
+
+.app-container.theme-dark .conflict-action-btn:hover {
+  background-color: #283548;
+  border-color: #475569;
+}
+
+.app-container.theme-dark .conflict-action-btn.primary {
+  background-color: rgba(37, 99, 235, 0.2);
+  border-color: #3b82f6;
+  color: #bfdbfe;
+}
+
+.app-container.theme-dark .conflict-action-btn.danger {
+  background-color: rgba(220, 38, 38, 0.18);
+  border-color: #ef4444;
+  color: #fecaca;
+}

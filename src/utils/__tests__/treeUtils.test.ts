@@ -5,6 +5,8 @@ import {
   cloneMindMap,
   collectSubtreeIds,
   getNodePlainText,
+  getRootChildEffectiveSide,
+  moveRootChildToSide,
   nodeMatchesKeyword,
   pruneTopLevelTargetNodes,
   sanitizeDownloadFileName,
@@ -109,5 +111,32 @@ describe('treeUtils', () => {
     const cloned = cloneMindMap(original);
     cloned.root.children[0].text = 'Mutated';
     expect(original.root.children[0].text).toBe('Child');
+  });
+
+  it('getRootChildEffectiveSide and moveRootChildToSide handle direct root children safely', () => {
+    const grandChild = makeNode('GC', 'GrandChild');
+    const child0 = makeNode('C0', 'Child 0', { children: [grandChild] }); // implicit right (index 0)
+    const child1 = makeNode('C1', 'Child 1'); // implicit left (index 1)
+    const root = makeNode('ROOT', 'Root', { children: [child0, child1] });
+
+    expect(getRootChildEffectiveSide(root, 0)).toBe('right');
+    expect(getRootChildEffectiveSide(root, 1)).toBe('left');
+
+    // Moving already-right child to right is a no-op
+    expect(moveRootChildToSide(root, 'C0', 'right')).toBe(false);
+    // Moving root or nested grandchild is a no-op
+    expect(moveRootChildToSide(root, 'ROOT', 'left')).toBe(false);
+    expect(moveRootChildToSide(root, 'GC', 'left')).toBe(false);
+
+    // Moving implicit right child to left propagates to entire subtree
+    expect(moveRootChildToSide(root, 'C0', 'left')).toBe(true);
+    expect(child0.position).toBe('left');
+    expect(grandChild.position).toBe('left');
+    expect(getRootChildEffectiveSide(root, 0)).toBe('left');
+
+    // Moving back to right updates subtree again
+    expect(moveRootChildToSide(root, 'C0', 'right')).toBe(true);
+    expect(child0.position).toBe('right');
+    expect(grandChild.position).toBe('right');
   });
 });

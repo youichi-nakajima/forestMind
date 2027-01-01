@@ -423,6 +423,21 @@ function createSettingsStore(settingsFilePath) {
     return safe;
   }
 
+  function getAutoSaveEnabled() {
+    const raw = readSettings().autoSaveEnabled;
+    return typeof raw === 'boolean' ? raw : true;
+  }
+
+  function saveAutoSaveEnabled(enabled) {
+    const safe = typeof enabled === 'boolean' ? enabled : true;
+    const current = readSettings();
+    writeSettings({
+      ...current,
+      autoSaveEnabled: safe,
+    });
+    return safe;
+  }
+
   return {
     getLastUsedDir,
     saveLastUsedDir,
@@ -440,6 +455,8 @@ function createSettingsStore(settingsFilePath) {
     recordTemplateUsage,
     getLanguage,
     saveLanguage,
+    getAutoSaveEnabled,
+    saveAutoSaveEnabled,
   };
 }
 

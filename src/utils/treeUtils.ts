@@ -64,6 +64,40 @@ export function setSubtreePosition(node: FreeMindNode, position: NodePosition): 
 }
 
 /**
+ * Resolves the effective side ('left' | 'right') of a direct root child,
+ * matching the fallback alternation rule in computeLayout.
+ */
+export function getRootChildEffectiveSide(root: FreeMindNode, childIndex: number): NodePosition {
+  const child = root.children[childIndex];
+  if (child?.position === 'left' || child?.position === 'right') {
+    return child.position;
+  }
+  return childIndex % 2 === 0 ? 'right' : 'left';
+}
+
+/**
+ * Moves a direct child of the map root (and its entire subtree) to `targetSide`.
+ * Returns true if the node is a direct root child and actually changed sides.
+ */
+export function moveRootChildToSide(
+  root: FreeMindNode,
+  nodeId: string,
+  targetSide: NodePosition
+): boolean {
+  const index = root.children.findIndex(c => c.id === nodeId);
+  if (index === -1) {
+    return false;
+  }
+  const currentSide = getRootChildEffectiveSide(root, index);
+  if (currentSide === targetSide) {
+    return false;
+  }
+  setSubtreePosition(root.children[index], targetSide);
+  root.children[index].modified = Date.now();
+  return true;
+}
+
+/**
  * Collects top-level target nodes in pre-order traversal, skipping descendants of an
  * already-matched ancestor so batch operations never double-process nested selections.
  */

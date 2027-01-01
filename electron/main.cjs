@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const { createSettingsStore, resolveSaveDefaultPath, sanitizeFileName } = require('./settingsStore.cjs');
+const { computeContentHash, detectExternalConflict } = require('./fileConflict.cjs');
 const { resolveLocale, t: tElectron } = require('./i18n.cjs');
 const {
   TEMPLATES_DIR_NAME,
@@ -101,6 +102,7 @@ function readOpenFilePayload(filePath, options = {}) {
     };
   }
   const content = fs.readFileSync(filePath, 'utf8');
+  const fileStat = fs.statSync(filePath);
   if (saveLastDir) {
     settingsStore?.saveLastUsedDir(path.dirname(filePath));
   }
@@ -112,6 +114,8 @@ function readOpenFilePayload(filePath, options = {}) {
     filePath,
     fileName: path.basename(filePath),
     content,
+    contentHash: computeContentHash(content),
+    modifiedTimeMs: Math.round(fileStat.mtimeMs),
   };
 }
 
@@ -280,6 +284,14 @@ app.whenReady().then(() => {
       setting: saved,
       systemLocale: app.getLocale() || 'en',
     };
+  });
+
+  ipcMain.handle('settings:getAutoSave', () => {
+    return settingsStore ? settingsStore.getAutoSaveEnabled() : true;
+  });
+
+  ipcMain.handle('settings:setAutoSave', (_event, enabled) => {
+    return settingsStore ? settingsStore.saveAutoSaveEnabled(enabled) : Boolean(enabled);
   });
 
   ipcMain.handle('app:getInitialFile', () => {
@@ -508,12 +520,54 @@ app.whenReady().then(() => {
       };
     }
     try {
+      const shouldCheckConflict =
+        !options?.forceOverwrite &&
+        typeof options?.expectedContentHash === 'string' &&
+        Boolean(options.expectedContentHash.trim()) &&
+        fs.existsSync(filePath);
+
+      if (shouldCheckConflict) {
+        const currentDiskContent = fs.readFileSync(filePath, 'utf8');
+        const { hasConflict, diskHash } = detectExternalConflict(
+          currentDiskContent,
+          options.expectedContentHash
+        );
+        if (hasConflict) {
+          let diskModifiedTimeMs;
+          try {
+            diskModifiedTimeMs = Math.round(fs.statSync(filePath).mtimeMs);
+          } catch {
+            diskModifiedTimeMs = undefined;
+          }
+          return {
+            ok: false,
+            code: 'CONFLICT',
+            filePath,
+            error: tr('error.externalConflict'),
+            diskContent: currentDiskContent,
+            diskContentHash: diskHash,
+            diskModifiedTimeMs,
+          };
+        }
+      }
+
       fs.writeFileSync(filePath, content, 'utf8');
       if (!options?.skipWorkspaceTracking) {
         settingsStore?.saveLastUsedDir(path.dirname(filePath));
         settingsStore?.addRecentFile(filePath);
       }
-      return { ok: true, filePath, modifiedTimeMs: Date.now() };
+      let modifiedTimeMs = Date.now();
+      try {
+        modifiedTimeMs = Math.round(fs.statSync(filePath).mtimeMs);
+      } catch {
+        // Fallback to Date.now()
+      }
+      return {
+        ok: true,
+        filePath,
+        modifiedTimeMs,
+        contentHash: computeContentHash(content),
+      };
     } catch (err) {
       return {
         ok: false,
@@ -549,10 +603,18 @@ app.whenReady().then(() => {
     allowWrite(res.filePath);
     settingsStore?.saveLastUsedDir(path.dirname(res.filePath));
     settingsStore?.addRecentFile(res.filePath);
+    let modifiedTimeMs = Date.now();
+    try {
+      modifiedTimeMs = Math.round(fs.statSync(res.filePath).mtimeMs);
+    } catch {
+      // Fallback to Date.now()
+    }
     return {
       canceled: false,
       filePath: res.filePath,
       fileName: path.basename(res.filePath),
+      contentHash: computeContentHash(content),
+      modifiedTimeMs,
     };
   });
 

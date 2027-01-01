@@ -428,6 +428,7 @@ export const messagesEn: Record<MessageKey, string> = {
   'app.chipChild': 'Child',
   'app.chipSibling': 'Sibling',
   'app.chipReorder': 'Reorder',
+  'app.chipSwitchSide': 'Left/Right',
   'app.chipCopyPasteCut': 'Copy/Paste/Cut',
   'app.chipDuplicate': 'Duplicate',
   'app.chipEdit': 'Edit',
@@ -735,4 +736,22 @@ export const messagesEn: Record<MessageKey, string> = {
   'app.toastSideLinkChildAdded': 'Added linked child node: {label}',
   'app.toastSideLinkSelfSkipped': 'Cannot link a node to itself',
   'canvas.dropAsChildLabel': '➕ Move as child node',
+  'app.toastConflictReloaded': 'Reloaded latest version from disk: {name}',
+  'app.toastConflictSavedAs': 'Saved as a new file: {name}',
+  'about.autoSave': 'Auto-save',
+  'about.autoSaveDesc':
+    'Automatically saves linked .mm files after you stop editing, when switching tabs, on window blur, and before closing. Prompts before overwriting external changes.',
+  'about.autoSaveWebHint':
+    'Note: In the web browser version, changes are kept in browser storage; automatic .mm disk saving is active in the desktop app.',
+  'conflict.title': 'External Change Conflict Detected',
+  'conflict.description':
+    '"{title}" has been modified externally since it was loaded or last saved. Saving was halted to prevent overwriting changes. Choose how to proceed.',
+  'conflict.fileLabel': 'File',
+  'conflict.diskModifiedLabel': 'Disk modified',
+  'conflict.reloadBtn': 'Reload Latest from Disk',
+  'conflict.reloadDesc': 'Discard your local changes and load the version on disk',
+  'conflict.saveAsBtn': 'Save As New File',
+  'conflict.saveAsDesc': 'Keep both versions by saving local changes to another .mm file',
+  'conflict.overwriteBtn': 'Overwrite with Local Changes',
+  'conflict.overwriteDesc': 'Replace the external version on disk with your local edits',
 };

@@ -12,6 +12,7 @@ import { PresentationControls } from './components/PresentationControls';
 import { PanelRightOpen } from 'lucide-react';
 import { ForestOverview } from './components/ForestOverview';
 import { HelpModal } from './components/HelpModal';
+import { FileConflictModal, type FileConflictState } from './components/FileConflictModal';
 import { AboutModal } from './components/AboutModal';
 import { QuickStylePalette } from './components/QuickStylePalette';
 import { FreeMindSearcherModal } from './components/FreeMindSearcherModal';
@@ -85,6 +86,7 @@ import {
   type SideSearchHit,
 } from './utils/sideSearchPanel';
 import { normalizeWorkspacePathKey } from './utils/workspaceStorage';
+import { loadAutoSaveFromStorage, saveAutoSaveToStorage } from './utils/autoSaveSettings';
 
 export const App: React.FC = () => {
   const { locale, t } = useI18n();
@@ -98,6 +100,7 @@ export const App: React.FC = () => {
     setActiveTabId,
     createNewTab,
     markTabSaved,
+    updateTabDiskHash,
     openFileInTab,
     reconcileTabWithDisk,
     closeTab,
@@ -128,6 +131,7 @@ export const App: React.FC = () => {
     pasteNode,
     duplicateNode,
     reorderNode,
+    setNodeSide,
     undo,
     redo,
     canUndo,
@@ -136,7 +140,6 @@ export const App: React.FC = () => {
     importIthoughts,
     importMarkdown,
     exportXml,
-    exportTabXml,
     exportMarkdown,
     searchQuery,
     setSearchQuery,
@@ -167,6 +170,10 @@ export const App: React.FC = () => {
   const [graphScopeRootTabId, setGraphScopeRootTabId] = useState<string | null>(null);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [autoSaveEnabled, setAutoSaveEnabled] = useState<boolean>(() =>
+    loadAutoSaveFromStorage()
+  );
+  const [fileConflict, setFileConflict] = useState<FileConflictState | null>(null);
   const [isSearcherOpen, setIsSearcherOpen] = useState(false);
   const [splitTargetNodeId, setSplitTargetNodeId] = useState<string | null>(null);
   const [mergeTargetNodeId, setMergeTargetNodeId] = useState<string | null>(null);
@@ -967,6 +974,7 @@ export const App: React.FC = () => {
         fileName?: string;
         content?: string;
         binaryData?: Uint8Array;
+        contentHash?: string;
       },
       targetNodeId?: string
     ): boolean => {
@@ -986,7 +994,13 @@ export const App: React.FC = () => {
         handleImportItmzBytes(bytes, nameOrPath);
         return true;
       }
-      openFileInTab(payload.filePath, payload.content ?? '', payload.fileName, targetNodeId);
+      openFileInTab(
+        payload.filePath,
+        payload.content ?? '',
+        payload.fileName,
+        targetNodeId,
+        payload.contentHash
+      );
       return false;
     },
     [handleImportItmzBytes, openFileInTab]
@@ -1046,6 +1060,7 @@ export const App: React.FC = () => {
                 fileName: res.fileName,
                 content: res.content,
                 binaryData: res.binaryData,
+                contentHash: res.contentHash,
               });
               setFocusedNodeId(null);
               if (!isItmz) {
@@ -1098,7 +1113,8 @@ export const App: React.FC = () => {
                 tab.id,
                 res.content,
                 res.fileName || tab.filePath,
-                reloadSet.has(tab.id)
+                reloadSet.has(tab.id),
+                res.contentHash
               );
             }
           })
@@ -1119,18 +1135,92 @@ export const App: React.FC = () => {
     });
   }, [handleElectronFilePayload, initialReloadTabIds, reconcileTabWithDisk, refreshWorkspace]);
 
+  const savingTabIdsRef = useRef<Set<string>>(new Set());
+  const conflictedTabIdsRef = useRef<Set<string>>(new Set());
+  const autoSaveTimerRef = useRef<number | null>(null);
+  const prevActiveTabIdForAutoSaveRef = useRef<string>(activeTabId);
+
+  // Sync auto-save preference from Electron settingsStore on startup
+  useEffect(() => {
+    const getAutoSave = window.electronAPI?.getAutoSaveSetting;
+    if (!getAutoSave) return;
+    let cancelled = false;
+    getAutoSave()
+      .then(enabled => {
+        if (!cancelled && typeof enabled === 'boolean') {
+          setAutoSaveEnabled(enabled);
+          saveAutoSaveToStorage(enabled);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleToggleAutoSave = useCallback((next: boolean) => {
+    setAutoSaveEnabled(next);
+    saveAutoSaveToStorage(next);
+    void window.electronAPI?.setAutoSaveSetting?.(next);
+  }, []);
+
+  // Open About modal (language & auto-save settings) with Ctrl+,
+  useEffect(() => {
+    const handleAboutShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === ',' && !e.altKey && !e.shiftKey) {
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (
+          activeEl &&
+          (activeEl.tagName === 'INPUT' ||
+            activeEl.tagName === 'TEXTAREA' ||
+            activeEl.tagName === 'SELECT' ||
+            activeEl.isContentEditable)
+        ) {
+          return;
+        }
+        if (document.querySelector('.modal-backdrop')) {
+          return;
+        }
+        e.preventDefault();
+        setIsAboutOpen(true);
+      }
+    };
+    window.addEventListener('keydown', handleAboutShortcut);
+    return () => window.removeEventListener('keydown', handleAboutShortcut);
+  }, []);
+
+  const isAutoSaveEligible = useCallback((tab: (typeof tabs)[number] | undefined): boolean => {
+    return Boolean(
+      tab &&
+        tab.isDirty &&
+        tab.filePath &&
+        /\.mm$/i.test(tab.filePath) &&
+        !conflictedTabIdsRef.current.has(tab.id)
+    );
+  }, []);
+
   const saveTabById = useCallback(
-    async (tabId: string): Promise<{ saved: boolean; filePath?: string }> => {
-      const targetTab = tabs.find(t => t.id === tabId);
+    async (
+      tabId: string,
+      options?: { mode?: 'manual' | 'auto'; forceOverwrite?: boolean }
+    ): Promise<{ saved: boolean; filePath?: string; conflicted?: boolean }> => {
+      const mode = options?.mode ?? 'manual';
+      const targetTab = tabsRef.current.find(t => t.id === tabId);
       if (!targetTab) return { saved: false };
 
+      if (savingTabIdsRef.current.has(tabId)) {
+        return { saved: false };
+      }
+
       const api = window.electronAPI;
-      const xml = exportTabXml(tabId);
-      const fallbackTitle = targetTab.map.root.text || targetTab.title || 'mindmap';
+      const savingMapRef = targetTab.map;
+      const xml = serializeFreeMindXml(savingMapRef);
+      const fallbackTitle = savingMapRef.root.text || targetTab.title || 'mindmap';
       const defaultSaveBase =
         targetTab.suggestedFileName?.replace(/\.mm$/i, '') || fallbackTitle;
 
       if (!api) {
+        if (mode === 'auto') return { saved: false };
         const blob = new Blob([xml], { type: 'application/x-freemind;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1147,23 +1237,58 @@ export const App: React.FC = () => {
       const isNonMmFile = Boolean(targetTab.filePath && !/\.mm$/i.test(targetTab.filePath));
 
       if (targetTab.filePath && !isNonMmFile) {
-        const res = await api.saveFile(targetTab.filePath, xml);
-        if (res.ok) {
-          markTabSaved(tabId, targetTab.filePath);
-          void refreshWorkspace();
-          if (/[\\/]_templates[\\/]/i.test(targetTab.filePath)) {
-            void refreshFolderTemplates();
+        savingTabIdsRef.current.add(tabId);
+        try {
+          const res = await api.saveFile(targetTab.filePath, xml, {
+            expectedContentHash: options?.forceOverwrite ? undefined : targetTab.diskContentHash,
+            forceOverwrite: options?.forceOverwrite,
+          });
+          if (res.ok) {
+            conflictedTabIdsRef.current.delete(tabId);
+            const latestTab = tabsRef.current.find(t => t.id === tabId);
+            if (latestTab && latestTab.map === savingMapRef) {
+              markTabSaved(tabId, targetTab.filePath, res.contentHash);
+            } else if (res.contentHash) {
+              updateTabDiskHash(tabId, res.contentHash);
+            }
+            void refreshWorkspace();
+            if (/[\\/]_templates[\\/]/i.test(targetTab.filePath)) {
+              void refreshFolderTemplates();
+            }
+            if (mode !== 'auto') {
+              showToast(
+                t('app.toastOverwritten', { name: targetTab.filePath.split(/[\\/]/).pop() || '' })
+              );
+            }
+            return { saved: true, filePath: targetTab.filePath };
           }
-          showToast(
-            t('app.toastOverwritten', { name: targetTab.filePath.split(/[\\/]/).pop() || '' })
-          );
-          return { saved: true, filePath: targetTab.filePath };
+          if (res.code === 'CONFLICT') {
+            conflictedTabIdsRef.current.add(tabId);
+            setFileConflict({
+              tabId,
+              tabTitle: fallbackTitle,
+              filePath: targetTab.filePath,
+              diskContent: res.diskContent ?? '',
+              diskContentHash: res.diskContentHash,
+              diskModifiedTimeMs: res.diskModifiedTimeMs,
+            });
+            return { saved: false, conflicted: true };
+          }
+          if (res.code !== 'NOT_ALLOWED') {
+            showToast(t('app.toastSaveFailed', { error: res.error || '' }));
+            return { saved: false };
+          }
+          // Path not authorized in this session: silent skip for auto-save, Save As fallback for manual
+          if (mode === 'auto') {
+            return { saved: false };
+          }
+        } finally {
+          savingTabIdsRef.current.delete(tabId);
         }
-        if (res.code !== 'NOT_ALLOWED') {
-          showToast(t('app.toastSaveFailed', { error: res.error || '' }));
-          return { saved: false };
-        }
-        // Path not authorized in this session (e.g. file missing at startup): fall back to Save As
+      }
+
+      if (mode === 'auto') {
+        return { saved: false };
       }
 
       // Markdown / text files are never overwritten with FreeMind XML: suggest a sibling .mm file instead
@@ -1175,7 +1300,8 @@ export const App: React.FC = () => {
       }
       const res = await api.saveMmFileDialog(defaultSaveBase, xml, suggestedPath);
       if (!res.canceled && res.filePath) {
-        markTabSaved(tabId, res.filePath);
+        conflictedTabIdsRef.current.delete(tabId);
+        markTabSaved(tabId, res.filePath, res.contentHash);
         void refreshWorkspace();
         if (/[\\/]_templates[\\/]/i.test(res.filePath)) {
           void refreshFolderTemplates();
@@ -1188,12 +1314,65 @@ export const App: React.FC = () => {
       }
       return { saved: false };
     },
-    [tabs, exportTabXml, markTabSaved, refreshWorkspace, refreshFolderTemplates, showToast, t]
+    [markTabSaved, updateTabDiskHash, refreshWorkspace, refreshFolderTemplates, showToast, t]
   );
 
   const handleSaveCurrentFile = useCallback(async () => {
-    await saveTabById(activeTabId);
+    await saveTabById(activeTabId, { mode: 'manual' });
   }, [saveTabById, activeTabId]);
+
+  const flushAutoSaveTabs = useCallback(() => {
+    if (!autoSaveEnabled || !window.electronAPI) return;
+    for (const tab of tabsRef.current) {
+      if (isAutoSaveEligible(tab)) {
+        void saveTabById(tab.id, { mode: 'auto' });
+      }
+    }
+  }, [autoSaveEnabled, isAutoSaveEligible, saveTabById]);
+
+  // Debounced auto-save after edits stop (1500ms)
+  useEffect(() => {
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    if (!autoSaveEnabled || !window.electronAPI) return;
+    const hasEligible = tabs.some(tab => isAutoSaveEligible(tab));
+    if (!hasEligible) return;
+
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      autoSaveTimerRef.current = null;
+      flushAutoSaveTabs();
+    }, 1500);
+
+    return () => {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+    };
+  }, [tabs, autoSaveEnabled, isAutoSaveEligible, flushAutoSaveTabs]);
+
+  // Auto-save previous tab when switching tabs
+  useEffect(() => {
+    const prevId = prevActiveTabIdForAutoSaveRef.current;
+    prevActiveTabIdForAutoSaveRef.current = activeTabId;
+    if (!autoSaveEnabled || !window.electronAPI || prevId === activeTabId) return;
+    const prevTab = tabsRef.current.find(tab => tab.id === prevId);
+    if (isAutoSaveEligible(prevTab)) {
+      void saveTabById(prevId, { mode: 'auto' });
+    }
+  }, [activeTabId, autoSaveEnabled, isAutoSaveEligible, saveTabById]);
+
+  // Auto-save eligible tabs when window loses focus
+  useEffect(() => {
+    if (!autoSaveEnabled || !window.electronAPI) return;
+    const handleWindowBlur = () => {
+      flushAutoSaveTabs();
+    };
+    window.addEventListener('blur', handleWindowBlur);
+    return () => window.removeEventListener('blur', handleWindowBlur);
+  }, [autoSaveEnabled, flushAutoSaveTabs]);
 
   const handleCloseTab = useCallback(
     async (tabId: string) => {
@@ -1206,13 +1385,23 @@ export const App: React.FC = () => {
         return;
       }
       if (targetTab?.isDirty) {
-        const tabTitle = targetTab.map.root.text || targetTab.title || t('common.untitledMap');
         const api = window.electronAPI;
+        if (autoSaveEnabled && api && isAutoSaveEligible(targetTab)) {
+          const autoRes = await saveTabById(tabId, { mode: 'auto' });
+          if (autoRes.saved) {
+            closeTab(tabId);
+            return;
+          }
+          if (autoRes.conflicted) {
+            return;
+          }
+        }
+        const tabTitle = targetTab.map.root.text || targetTab.title || t('common.untitledMap');
         if (api?.confirmUnsaved) {
           const choice = await api.confirmUnsaved(tabTitle);
           if (choice === 'cancel') return;
           if (choice === 'save') {
-            const res = await saveTabById(tabId);
+            const res = await saveTabById(tabId, { mode: 'manual' });
             if (!res.saved) return;
           }
         } else {
@@ -1222,14 +1411,18 @@ export const App: React.FC = () => {
       }
       closeTab(tabId);
     },
-    [tabs, closeTab, saveTabById, t]
+    [tabs, closeTab, saveTabById, autoSaveEnabled, isAutoSaveEligible, t]
   );
 
   const saveTabByIdRef = useRef(saveTabById);
   saveTabByIdRef.current = saveTabById;
+  const autoSaveEnabledRef = useRef(autoSaveEnabled);
+  autoSaveEnabledRef.current = autoSaveEnabled;
+  const isAutoSaveEligibleRef = useRef(isAutoSaveEligible);
+  isAutoSaveEligibleRef.current = isAutoSaveEligible;
   const isClosingPromptRef = useRef(false);
 
-  // Electron: confirm unsaved tabs before closing window
+  // Electron: auto-save eligible tabs or confirm unsaved tabs before closing window
   useEffect(() => {
     const api = window.electronAPI;
     if (!api?.onRequestClose) return;
@@ -1243,6 +1436,16 @@ export const App: React.FC = () => {
         const discardedTabIds = new Set<string>();
 
         for (const tab of dirtyTabs) {
+          if (autoSaveEnabledRef.current && isAutoSaveEligibleRef.current(tab)) {
+            const autoRes = await saveTabByIdRef.current(tab.id, { mode: 'auto' });
+            if (autoRes.saved) {
+              savedOverrides.set(tab.id, autoRes.filePath);
+              continue;
+            }
+            if (autoRes.conflicted) {
+              return;
+            }
+          }
           const tabTitle = tab.map.root.text || tab.title || t('common.untitledMap');
           const choice = await api.confirmUnsaved(tabTitle);
           if (choice === 'cancel') {
@@ -1250,7 +1453,7 @@ export const App: React.FC = () => {
           }
           if (choice === 'save') {
             setActiveTabId(tab.id);
-            const res = await saveTabByIdRef.current(tab.id);
+            const res = await saveTabByIdRef.current(tab.id, { mode: 'manual' });
             if (!res.saved) {
               return;
             }
@@ -1279,6 +1482,56 @@ export const App: React.FC = () => {
       }
     });
   }, [setActiveTabId, t, locale]);
+
+  const handleConflictReloadFromDisk = useCallback(() => {
+    if (!fileConflict) return;
+    conflictedTabIdsRef.current.delete(fileConflict.tabId);
+    reconcileTabWithDisk(
+      fileConflict.tabId,
+      fileConflict.diskContent,
+      fileConflict.filePath,
+      true,
+      fileConflict.diskContentHash
+    );
+    const fileName = fileConflict.filePath.split(/[\\/]/).pop() || fileConflict.filePath;
+    setFileConflict(null);
+    showToast(t('app.toastConflictReloaded', { name: fileName }));
+  }, [fileConflict, reconcileTabWithDisk, showToast, t]);
+
+  const handleConflictOverwriteLocal = useCallback(async () => {
+    if (!fileConflict) return;
+    const targetId = fileConflict.tabId;
+    const res = await saveTabById(targetId, { mode: 'manual', forceOverwrite: true });
+    if (res.saved) {
+      conflictedTabIdsRef.current.delete(targetId);
+      setFileConflict(null);
+    }
+  }, [fileConflict, saveTabById]);
+
+  const handleConflictSaveAsNew = useCallback(async () => {
+    if (!fileConflict) return;
+    const api = window.electronAPI;
+    const targetTab = tabsRef.current.find(tab => tab.id === fileConflict.tabId);
+    if (!api || !targetTab) {
+      setFileConflict(null);
+      return;
+    }
+    const xml = serializeFreeMindXml(targetTab.map);
+    const fallbackTitle = targetTab.map.root.text || targetTab.title || 'mindmap';
+    const res = await api.saveMmFileDialog(fallbackTitle, xml, fileConflict.filePath);
+    if (!res.canceled && res.filePath) {
+      conflictedTabIdsRef.current.delete(fileConflict.tabId);
+      markTabSaved(fileConflict.tabId, res.filePath, res.contentHash);
+      void refreshWorkspace();
+      if (/[\\/]_templates[\\/]/i.test(res.filePath)) {
+        void refreshFolderTemplates();
+      }
+      setFileConflict(null);
+      showToast(t('app.toastConflictSavedAs', { name: res.fileName || res.filePath }));
+    } else if (res.error) {
+      showToast(t('app.toastSaveFailed', { error: res.error }));
+    }
+  }, [fileConflict, markTabSaved, refreshWorkspace, refreshFolderTemplates, showToast, t]);
 
   // Web browser: warn before leaving with unsaved changes
   useEffect(() => {
@@ -1329,6 +1582,7 @@ export const App: React.FC = () => {
             fileName: res.fileName,
             content: res.content,
             binaryData: res.binaryData,
+            contentHash: res.contentHash,
           },
           targetNodeId
         );
@@ -1368,6 +1622,7 @@ export const App: React.FC = () => {
           fileName: res.fileName,
           content: res.content,
           binaryData: res.binaryData,
+          contentHash: res.contentHash,
         });
         setFocusedNodeId(null);
         if (!isItmz) {
@@ -2240,7 +2495,7 @@ export const App: React.FC = () => {
 
       const res = await window.electronAPI.readFileByPath(template.filePath);
       if (res.ok && res.filePath && res.content !== undefined) {
-        openFileInTab(res.filePath, res.content, res.fileName);
+        openFileInTab(res.filePath, res.content, res.fileName, undefined, res.contentHash);
         setFocusedNodeId(null);
         setTemplateGalleryState(null);
         setIsForestViewOpen(false);
@@ -2513,6 +2768,7 @@ export const App: React.FC = () => {
               onPasteNode={handlePaste}
               onDuplicateNode={handleDuplicate}
               onReorderNode={reorderNode}
+              onSetNodeSide={setNodeSide}
               onUndo={undo}
               onRedo={redo}
               zoomScale={zoomScale}
@@ -2720,6 +2976,7 @@ export const App: React.FC = () => {
           <span className="shortcut-chip"><kbd>Tab</kbd>{t('app.chipChild')}</span>
           <span className="shortcut-chip"><kbd>Enter</kbd>{t('app.chipSibling')}</span>
           <span className="shortcut-chip"><kbd>Alt+↑↓</kbd>{t('app.chipReorder')}</span>
+          <span className="shortcut-chip"><kbd>Alt+←→</kbd>{t('app.chipSwitchSide')}</span>
           <span className="shortcut-chip"><kbd>Ctrl+C/V/X</kbd>{t('app.chipCopyPasteCut')}</span>
           <span className="shortcut-chip"><kbd>Ctrl+D</kbd>{t('app.chipDuplicate')}</span>
           <span className="shortcut-chip"><kbd>F2</kbd>{t('app.chipEdit')}</span>
@@ -2735,11 +2992,23 @@ export const App: React.FC = () => {
       {/* Help Modal */}
       <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
 
+      {/* File Conflict Resolution Modal */}
+      <FileConflictModal
+        conflict={fileConflict}
+        onReloadFromDisk={handleConflictReloadFromDisk}
+        onOverwriteLocal={handleConflictOverwriteLocal}
+        onSaveAsNew={handleConflictSaveAsNew}
+        onClose={() => setFileConflict(null)}
+      />
+
       {/* About Modal */}
       <AboutModal
         isOpen={isAboutOpen}
         onClose={() => setIsAboutOpen(false)}
         onOpenHelp={() => setIsHelpOpen(true)}
+        autoSaveEnabled={autoSaveEnabled}
+        onToggleAutoSave={handleToggleAutoSave}
+        isElectron={Boolean(window.electronAPI)}
       />
 
       {/* Local Folder Search Modal */}

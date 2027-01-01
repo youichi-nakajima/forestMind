@@ -14,6 +14,7 @@ import {
   BookOpen,
   Globe,
   Info,
+  Save,
 } from 'lucide-react';
 import { useI18n } from '../i18n/context';
 import type { LanguageSetting } from '../i18n/types';
@@ -29,9 +30,19 @@ interface AboutModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenHelp?: () => void;
+  autoSaveEnabled?: boolean;
+  onToggleAutoSave?: (enabled: boolean) => void;
+  isElectron?: boolean;
 }
 
-export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenHelp }) => {
+export const AboutModal: React.FC<AboutModalProps> = ({
+  isOpen,
+  onClose,
+  onOpenHelp,
+  autoSaveEnabled = true,
+  onToggleAutoSave,
+  isElectron,
+}) => {
   const { languageSetting, locale, setLanguageSetting, t } = useI18n();
   const [runtimeInfo, setRuntimeInfo] = useState<ElectronAppInfo | null>(null);
   const [copied, setCopied] = useState(false);
@@ -207,6 +218,31 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onOpenH
                 ))}
               </div>
             </div>
+
+            {onToggleAutoSave && (
+              <div className="about-info-row about-autosave-row">
+                <div className="about-autosave-text">
+                  <div className="about-info-label" id="about-autosave-label">
+                    <Save size={14} />
+                    <span>{t('about.autoSave')}</span>
+                  </div>
+                  <p className="about-autosave-desc">{t('about.autoSaveDesc')}</p>
+                  {!(isElectron ?? Boolean(window.electronAPI)) && (
+                    <p className="about-autosave-hint">{t('about.autoSaveWebHint')}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoSaveEnabled}
+                  aria-labelledby="about-autosave-label"
+                  className={`settings-switch ${autoSaveEnabled ? 'checked' : ''}`}
+                  onClick={() => onToggleAutoSave(!autoSaveEnabled)}
+                >
+                  <span className="settings-switch-thumb" />
+                </button>
+              </div>
+            )}
 
             <div className="about-info-row">
               <div className="about-info-label">

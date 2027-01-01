@@ -1,6 +1,6 @@
 import React, { useRef, useState, useEffect, useMemo, useCallback } from 'react';
 import { useI18n } from '../i18n/context';
-import { FreeMindMap, FreeMindNode } from '../types/freemind';
+import { FreeMindMap, FreeMindNode, NodePosition } from '../types/freemind';
 import { computeLayout, LayoutNode, EdgePath } from '../utils/layout';
 import { computeMapBounds } from '../utils/exportImage';
 import { renderNoteForPopover, sanitizeNodeHtml } from '../utils/noteRenderer';
@@ -78,6 +78,7 @@ interface MindMapCanvasProps {
   onPasteNode?: () => void;
   onDuplicateNode?: () => void;
   onReorderNode?: (nodeId: string, direction: 'up' | 'down') => void;
+  onSetNodeSide?: (nodeId: string, side: NodePosition) => void;
   onQuickColor?: (key: string) => void;
   onQuickClearColor?: () => void;
   onQuickToggleIcon?: (key: string) => void;
@@ -131,6 +132,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
   onPasteNode,
   onDuplicateNode,
   onReorderNode,
+  onSetNodeSide,
   onQuickColor,
   onQuickClearColor,
   onQuickToggleIcon,
@@ -416,6 +418,14 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
     }
   }, [editingNodeId, layoutNodes]);
 
+  const commitEditing = useCallback(() => {
+    skipBlurCommitRef.current = true;
+    if (editingNodeId) {
+      onUpdateText(editingNodeId, editingText);
+      setEditingNodeId(null);
+    }
+  }, [editingNodeId, editingText, onUpdateText, setEditingNodeId]);
+
   const applyPanTransformDom = useCallback((x: number, y: number) => {
     if (!viewportRef.current) return;
     viewportRef.current.style.transform = `translate(${x}px, ${y}px) scale(${zoomScaleRef.current})`;
@@ -430,7 +440,11 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
       livePanRef.current = currentPan;
       panStartRef.current = { x: e.clientX - currentPan.x, y: e.clientY - currentPan.y };
       setSelectedNodeId(null);
-      setEditingNodeId(null);
+      if (editingNodeId) {
+        commitEditing();
+      } else {
+        setEditingNodeId(null);
+      }
       setNotePopover(null);
       setContextMenu(null);
     }
@@ -672,6 +686,15 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
         return;
       }
 
+      // Switch left/right side of root's direct children with Alt+ArrowLeft / Alt+ArrowRight
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        if (!isFocused) {
+          onSetNodeSide?.(selectedNodeId, e.key === 'ArrowLeft' ? 'left' : 'right');
+        }
+        return;
+      }
+
       // Quick color (1-6 / 0) and icon (Alt+1-9 / Alt+0) shortcuts
       const digit = getDigitFromKeyboardEvent(e);
       if (digit !== null) {
@@ -701,7 +724,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
       const currentLayout = layoutNodes.get(selectedNodeId);
 
       // Arrow Key Navigation (FreeMind style)
-      if (currentLayout) {
+      if (currentLayout && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
           const parent = currentLayout.parent;
@@ -786,6 +809,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
       onPasteNode,
       onDuplicateNode,
       onReorderNode,
+      onSetNodeSide,
       onQuickColor,
       onQuickClearColor,
       onQuickToggleIcon,
@@ -819,14 +843,6 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
-
-  const commitEditing = () => {
-    skipBlurCommitRef.current = true;
-    if (editingNodeId) {
-      onUpdateText(editingNodeId, editingText);
-      setEditingNodeId(null);
-    }
-  };
 
   const viewLeft = -panOffset.x / zoomScale;
   const viewTop = -panOffset.y / zoomScale;

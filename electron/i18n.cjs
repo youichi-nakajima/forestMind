@@ -55,6 +55,7 @@ const MESSAGES = {
     'error.mmAnchorOnly': '.mm ファイルのみ対象です',
     'error.contextScanNotAllowed': 'このファイルの周辺フォルダ参照は許可されていません',
     'error.parentDirNotFound': '親フォルダが見つかりません',
+    'error.externalConflict': 'このファイルは外部で変更されているため上書き保存を中止しました',
   },
   en: {
     'dialog.openFailedTitle': 'Failed to Open File',
@@ -109,6 +110,7 @@ const MESSAGES = {
     'error.mmAnchorOnly': 'Only .mm files are supported',
     'error.contextScanNotAllowed': 'Scanning the surrounding folder is not allowed for this file',
     'error.parentDirNotFound': 'Parent folder not found',
+    'error.externalConflict': 'Save halted because the file was modified externally',
   },
 };
 

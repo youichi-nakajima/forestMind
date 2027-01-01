@@ -6,6 +6,8 @@ export interface ElectronFilePayload {
   fileName: string;
   content: string;
   binaryData?: Uint8Array;
+  contentHash?: string;
+  modifiedTimeMs?: number;
 }
 
 export interface ElectronReadPathResult {
@@ -14,6 +16,8 @@ export interface ElectronReadPathResult {
   fileName?: string;
   content?: string;
   binaryData?: Uint8Array;
+  contentHash?: string;
+  modifiedTimeMs?: number;
   error?: string;
   resolvedPath?: string | null;
 }
@@ -22,20 +26,28 @@ export interface ElectronSaveDialogResult {
   canceled: boolean;
   filePath?: string;
   fileName?: string;
+  contentHash?: string;
+  modifiedTimeMs?: number;
   error?: string;
 }
 
 export interface ElectronSaveOptions {
   skipWorkspaceTracking?: boolean;
+  expectedContentHash?: string;
+  forceOverwrite?: boolean;
 }
 
 export interface ElectronSaveResult {
   ok: boolean;
   filePath?: string;
   modifiedTimeMs?: number;
+  contentHash?: string;
   error?: string;
   /** 'NOT_ALLOWED' when the path was not opened/chosen by the user in this session. */
-  code?: 'NOT_ALLOWED' | 'WRITE_FAILED';
+  code?: 'NOT_ALLOWED' | 'WRITE_FAILED' | 'CONFLICT';
+  diskContent?: string;
+  diskContentHash?: string;
+  diskModifiedTimeMs?: number;
 }
 
 export interface ElectronPickLinkResult {
@@ -179,6 +191,8 @@ export interface ElectronAPI {
   getAppInfo?: () => Promise<ElectronAppInfo>;
   getLanguageSetting?: () => Promise<ElectronLanguageSettingPayload>;
   setLanguageSetting?: (setting: ElectronLanguageSetting) => Promise<ElectronLanguageSettingPayload>;
+  getAutoSaveSetting?: () => Promise<boolean>;
+  setAutoSaveSetting?: (enabled: boolean) => Promise<boolean>;
   getInitialFile: () => Promise<ElectronFilePayload | null>;
   onOpenFile: (callback: (payload: ElectronFilePayload) => void) => () => void;
   getPathForFile?: (file: File) => string;

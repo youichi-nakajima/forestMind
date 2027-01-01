@@ -31,6 +31,10 @@ Afterward, double-clicking any `.mm` file in File Explorer opens it directly in 
 
 - **Open**: Click **Open** on the toolbar to open `.mm`, `.md` (Markdown), or **`.itmz` (iThoughts)** files. You can also **drag and drop** `.mm`, `.md`, or `.itmz` files directly onto the app window (on Desktop, dropped `.mm` files keep their link to the original file for direct `Ctrl + S` saving and Recent Files history, while `.itmz` files open as unsaved tabs so originals are never overwritten). The Open and Save dialogs remember the last folder you used.
 - **Importing iThoughts (`.itmz`) (v2.4.0)**: Read-only import is supported. Opening an `.itmz` file displays a toast notification and creates an unsaved tab detached from the original `.itmz` path so the source file is never overwritten. When saving, `<original filename (Unicode NFC normalized)>.mm` is suggested automatically. Hierarchy, depth-1 left/right placement, fold state, colors, icons, clouds, relationships (arrow links), notes, and links are imported while unsupported elements are safely skipped.
+- **Auto-Save & External Conflict Detection (v2.6.0)**:
+  - Open the **About** modal from the top-left **forestMind** logo (or press `Ctrl + ,`) to toggle **Auto-save** (ON by default).
+  - On Desktop, linked `.mm` files are automatically saved after editing stops (1.5 s), when switching tabs, on window blur, and before closing tabs or quitting (Undo history is expanded to 100 entries).
+  - If a file changed externally after load or last save (for example via cloud sync or another editor), saving pauses and prompts you to **Reload Latest from Disk**, **Save As New File**, or **Overwrite with Local Changes**.
 - **Save (`Ctrl + S`)**:
   - Tabs already linked to a file overwrite it directly.
   - New maps open the **Save As** dialog.
@@ -47,7 +51,7 @@ Afterward, double-clicking any `.mm` file in File Explorer opens it directly in 
 - **Add Nodes**: Press `Tab` or `Insert` to add a child node, or `Enter` to add a sibling node.
 - **Edit Text**: Start typing right after creating a node (press `Esc` while editing a brand-new node to remove it and cancel). Press `F2` or double-click an existing node to edit it (default placeholder text `New Node` / `新規ノード` clears automatically).
 - **Copy / Paste / Duplicate**: Supports `Ctrl+C` / `Ctrl+X` / `Ctrl+V`. Pasting a Markdown bullet list automatically converts it into tree nodes. Press `Ctrl+D` to duplicate a subtree right below itself.
-- **Move & Reorder**: Drag and drop nodes onto another parent, or use `Alt + ↑ / ↓` to reorder sibling nodes.
+- **Move, Reorder & Switch Sides**: Drag and drop nodes onto another parent, use `Alt + ↑ / ↓` to reorder sibling nodes, or use `Alt + ← / →` to move depth-1 root children between left and right.
 - **Context Menu & Node Links**: Right-click a node (or press `Shift + F10`) for editing, cloning, focus, styling, and deletion. Choose **Copy Link to This Node** to copy a direct link (`.mm#NODE_ID` or `forest://...#NODE_ID`) that jumps straight to that node.
 - **Fold / Unfold**: Press `Space` or click the round fold handle next to a node.
 
@@ -127,6 +131,7 @@ Press the `?` button on the toolbar (or **Keyboard Shortcuts** in the About moda
 | Copy / Cut / Paste | `Ctrl + C` / `X` / `V` |
 | Duplicate node | `Ctrl + D` |
 | Reorder siblings | `Alt + ↑` / `↓` |
+| Switch root child side (left / right) | `Alt + ←` / `→` |
 | Node context menu | Right-click / `Shift + F10` |
 | Quick color / clear | `1`–`6` / `0` |
 | Toggle icon / clear icons | `Alt + 1`–`9` / `Alt + 0` |

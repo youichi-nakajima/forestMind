@@ -51,6 +51,8 @@ interface SettingsStore {
   recordTemplateUsage: (templateId: string, now?: number) => Record<string, number>;
   getLanguage: () => 'auto' | 'ja' | 'en';
   saveLanguage: (setting: string) => 'auto' | 'ja' | 'en';
+  getAutoSaveEnabled: () => boolean;
+  saveAutoSaveEnabled: (enabled: unknown) => boolean;
 }
 
 interface SettingsStoreModule {
@@ -320,6 +322,25 @@ describe('electron settingsStore', () => {
 
     expect(store2.saveLanguage('invalid')).toBe('auto');
     expect(store2.getLanguage()).toBe('auto');
+    expect(store2.getLastUsedDir()).toBe(path.normalize(validDir));
+  });
+
+  it('defaults autoSaveEnabled to true, persists toggles, handles invalid values, and preserves other keys', () => {
+    const validDir = path.join(tempRoot, 'maps-autosave');
+    fs.mkdirSync(validDir, { recursive: true });
+
+    const store1 = createSettingsStore(settingsFile);
+    expect(store1.getAutoSaveEnabled()).toBe(true);
+
+    store1.saveLastUsedDir(validDir);
+    expect(store1.saveAutoSaveEnabled(false)).toBe(false);
+
+    const store2 = createSettingsStore(settingsFile);
+    expect(store2.getAutoSaveEnabled()).toBe(false);
+    expect(store2.getLastUsedDir()).toBe(path.normalize(validDir));
+
+    expect(store2.saveAutoSaveEnabled('invalid')).toBe(true);
+    expect(store2.getAutoSaveEnabled()).toBe(true);
     expect(store2.getLastUsedDir()).toBe(path.normalize(validDir));
   });
 });

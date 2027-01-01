@@ -426,6 +426,7 @@ export const messagesJa = {
   'app.chipChild': '子ノード',
   'app.chipSibling': '兄弟ノード',
   'app.chipReorder': '並び替え',
+  'app.chipSwitchSide': '左右切替',
   'app.chipCopyPasteCut': 'コピペ/カット',
   'app.chipDuplicate': '複製',
   'app.chipEdit': '編集',
@@ -737,6 +738,24 @@ export const messagesJa = {
   'app.toastSideLinkChildAdded': 'リンク付き子ノードを追加しました: {label}',
   'app.toastSideLinkSelfSkipped': '同じノード自身にはリンクできません',
   'canvas.dropAsChildLabel': '➕ 子ノードとして移動',
+  'app.toastConflictReloaded': 'ディスクの最新版を再読み込みしました: {name}',
+  'app.toastConflictSavedAs': '別名で保存しました: {name}',
+  'about.autoSave': '自動保存',
+  'about.autoSaveDesc':
+    '保存済みの .mm ファイルを、編集停止後・タブ切替・ウィンドウ非アクティブ・終了時に自動保存します。外部で変更されていた場合は上書きせず確認します。',
+  'about.autoSaveWebHint':
+    '※ Web ブラウザ版ではブラウザ内ストレージへの自動保持のみ行われ、ディスク上の .mm ファイル自動保存はデスクトップ版で有効になります。',
+  'conflict.title': '外部変更の競合を検出',
+  'conflict.description':
+    '「{title}」は読み込み後（または前回保存後）に外部で変更されています。上書き事故を防ぐため保存を中止しました。対応を選択してください。',
+  'conflict.fileLabel': '対象ファイル',
+  'conflict.diskModifiedLabel': 'ディスク更新日時',
+  'conflict.reloadBtn': 'ディスクの最新版を再読み込み',
+  'conflict.reloadDesc': '現在のローカル変更を破棄し、ディスク上の内容を開きます',
+  'conflict.saveAsBtn': '別名で保存',
+  'conflict.saveAsDesc': '現在のローカル内容を別の .mm ファイルに保存して両方を残します',
+  'conflict.overwriteBtn': 'ローカルの内容で上書き保存',
+  'conflict.overwriteDesc': 'ディスク側の外部変更を置き換えて保存します',
 } as const;
 
 export type MessageKey = keyof typeof messagesJa;

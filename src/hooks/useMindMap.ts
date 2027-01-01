@@ -20,10 +20,14 @@ import { noteHtmlToPlainText } from '../utils/noteRenderer';
 import {
   cleanupDanglingArrowLinks,
   cloneMindMap,
+  getRootChildEffectiveSide,
+  moveRootChildToSide,
   nodeMatchesKeyword,
   pruneTopLevelTargetNodes,
   setSubtreePosition,
 } from '../utils/treeUtils';
+
+export const MAX_UNDO_HISTORY = 100;
 import { applySplitToSourceTree, prepareMergedSubtree } from '../utils/branchOperations';
 
 let tabIdCounter = 0;
@@ -32,6 +36,7 @@ export interface MapTab {
   id: string;
   title: string;
   filePath?: string;
+  diskContentHash?: string;
   suggestedFileName?: string;
   map: FreeMindMap;
   past: FreeMindMap[];
@@ -206,7 +211,8 @@ export function useMindMap(locale: Locale = 'ja') {
       initialDirty: boolean = false,
       initialSelectedNodeId?: string,
       customTabId?: string,
-      suggestedFileName?: string
+      suggestedFileName?: string,
+      diskContentHash?: string
     ): string => {
       const newId = customTabId || `tab_${Date.now()}_${++tabIdCounter}`;
       const newMap: FreeMindMap = customMap || {
@@ -234,6 +240,7 @@ export function useMindMap(locale: Locale = 'ja') {
         id: newId,
         title: newMap.root.text || title || translate(locale, 'mindMap.newMap'),
         filePath,
+        ...(diskContentHash ? { diskContentHash } : {}),
         ...(suggestedFileName ? { suggestedFileName } : {}),
         map: newMap,
         past: [],
@@ -257,25 +264,41 @@ export function useMindMap(locale: Locale = 'ja') {
     setTabs(prev => prev.map(t => (t.id === tabId ? { ...t, filePath } : t)));
   }, []);
 
-  const markTabSaved = useCallback((tabId: string, filePath?: string) => {
-    lastPropEditRef.current = null;
+  const markTabSaved = useCallback(
+    (tabId: string, filePath?: string, diskContentHash?: string) => {
+      lastPropEditRef.current = null;
+      setTabs(prev =>
+        prev.map(t =>
+          t.id === tabId
+            ? {
+                ...t,
+                filePath: filePath ?? t.filePath,
+                ...(diskContentHash !== undefined ? { diskContentHash } : {}),
+                suggestedFileName: filePath ? undefined : t.suggestedFileName,
+                isDirty: false,
+                savedPastLength: t.past.length,
+              }
+            : t
+        )
+      );
+    },
+    []
+  );
+
+  const updateTabDiskHash = useCallback((tabId: string, diskContentHash: string) => {
     setTabs(prev =>
-      prev.map(t =>
-        t.id === tabId
-          ? {
-              ...t,
-              filePath: filePath ?? t.filePath,
-              suggestedFileName: filePath ? undefined : t.suggestedFileName,
-              isDirty: false,
-              savedPastLength: t.past.length,
-            }
-          : t
-      )
+      prev.map(t => (t.id === tabId ? { ...t, diskContentHash } : t))
     );
   }, []);
 
   const openFileInTab = useCallback(
-    (filePath: string, content: string, fileName?: string, targetNodeId?: string) => {
+    (
+      filePath: string,
+      content: string,
+      fileName?: string,
+      targetNodeId?: string,
+      diskContentHash?: string
+    ) => {
       lastPropEditRef.current = null;
       const normalized = filePath.toLowerCase();
       const existing = tabsRef.current.find(t => t.filePath?.toLowerCase() === normalized);
@@ -297,6 +320,7 @@ export function useMindMap(locale: Locale = 'ja') {
                   ? {
                       ...t,
                       title: diskMap.root.text || fallbackTitle || t.title,
+                      ...(diskContentHash !== undefined ? { diskContentHash } : {}),
                       map: diskMap,
                       past: [],
                       future: [],
@@ -322,13 +346,28 @@ export function useMindMap(locale: Locale = 'ja') {
       }
 
       const { map: newMap, fallbackTitle } = parseFileContentToMap(content, fileName || filePath);
-      createNewTab(newMap, fallbackTitle, filePath, false, targetNodeId);
+      createNewTab(
+        newMap,
+        fallbackTitle,
+        filePath,
+        false,
+        targetNodeId,
+        undefined,
+        undefined,
+        diskContentHash
+      );
     },
     [createNewTab]
   );
 
   const reconcileTabWithDisk = useCallback(
-    (tabId: string, content: string, fileName?: string, forceReload: boolean = false) => {
+    (
+      tabId: string,
+      content: string,
+      fileName?: string,
+      forceReload: boolean = false,
+      diskContentHash?: string
+    ) => {
       try {
         const { map: diskMap, fallbackTitle } = parseFileContentToMap(content, fileName);
         const isMarkdown = /\.(md|txt)$/i.test(fileName || '');
@@ -341,6 +380,7 @@ export function useMindMap(locale: Locale = 'ja') {
               return {
                 ...t,
                 title: diskMap.root.text || fallbackTitle || t.title,
+                ...(diskContentHash !== undefined ? { diskContentHash } : {}),
                 map: diskMap,
                 past: [],
                 future: [],
@@ -356,6 +396,7 @@ export function useMindMap(locale: Locale = 'ja') {
             if (diskXml !== null && serializeFreeMindXml(t.map) === diskXml) {
               return {
                 ...t,
+                ...(diskContentHash !== undefined ? { diskContentHash } : {}),
                 isDirty: false,
                 savedPastLength: t.past.length,
               };
@@ -471,8 +512,8 @@ export function useMindMap(locale: Locale = 'ja') {
       setTabs(prev =>
         prev.map(t => {
           if (t.id !== activeTabId) return t;
-          const dropped = t.past.length >= 31 ? 1 : 0;
-          const nextPast = [...t.past.slice(-30), t.map];
+          const dropped = t.past.length >= MAX_UNDO_HISTORY ? 1 : 0;
+          const nextPast = [...t.past.slice(-(MAX_UNDO_HISTORY - 1)), t.map];
           let nextSavedPastLen = t.savedPastLength;
           if (nextSavedPastLen !== undefined) {
             if (t.past.length < nextSavedPastLen) {
@@ -949,8 +990,8 @@ export function useMindMap(locale: Locale = 'ja') {
           if (!mutator(target)) return t;
           target.modified = Date.now();
 
-          const dropped = t.past.length >= 31 ? 1 : 0;
-          const nextPast = [...t.past.slice(-30), t.map];
+          const dropped = t.past.length >= MAX_UNDO_HISTORY ? 1 : 0;
+          const nextPast = [...t.past.slice(-(MAX_UNDO_HISTORY - 1)), t.map];
           let nextSavedPastLen = t.savedPastLength;
           if (nextSavedPastLen !== undefined) {
             if (t.past.length < nextSavedPastLen) {
@@ -1223,12 +1264,12 @@ export function useMindMap(locale: Locale = 'ja') {
         if (!parent) return false;
 
         if (parent.id === root.id) {
-          const node = parent.children.find(c => c.id === nodeId);
-          if (!node) return false;
-          const side = node.position || 'right';
+          const nodeIndex = parent.children.findIndex(c => c.id === nodeId);
+          if (nodeIndex === -1) return false;
+          const side = getRootChildEffectiveSide(parent, nodeIndex);
           const sameSideItems = parent.children
             .map((c, idx) => ({ c, idx }))
-            .filter(item => (item.c.position || 'right') === side);
+            .filter(item => getRootChildEffectiveSide(parent, item.idx) === side);
 
           const currentPos = sameSideItems.findIndex(item => item.c.id === nodeId);
           if (currentPos === -1) return false;
@@ -1257,6 +1298,20 @@ export function useMindMap(locale: Locale = 'ja') {
           success = true;
           return true;
         }
+      });
+      return success;
+    },
+    [map.root.id, updateTree]
+  );
+
+  // Switch left/right side of a direct root child (Alt+Left / Alt+Right)
+  const setNodeSide = useCallback(
+    (nodeId: string, side: NodePosition): boolean => {
+      if (nodeId === map.root.id) return false;
+      let success = false;
+      updateTree(root => {
+        success = moveRootChildToSide(root, nodeId, side);
+        return success;
       });
       return success;
     },
@@ -1596,6 +1651,7 @@ export function useMindMap(locale: Locale = 'ja') {
     createNewTab,
     setTabFilePath,
     markTabSaved,
+    updateTabDiskHash,
     openFileInTab,
     reconcileTabWithDisk,
     closeTab,
@@ -1626,6 +1682,7 @@ export function useMindMap(locale: Locale = 'ja') {
     pasteNode,
     duplicateNode,
     reorderNode,
+    setNodeSide,
     undo,
     redo,
     canUndo: activeTab.past.length > 0,
@@ -1655,8 +1712,8 @@ function revealNodeOnTab(t: MapTab, targetNodeId: string): MapTab {
   if (!changed) {
     return { ...t, selectedNodeId: targetNodeId };
   }
-  const dropped = t.past.length >= 31 ? 1 : 0;
-  const nextPast = [...t.past.slice(-30), t.map];
+  const dropped = t.past.length >= MAX_UNDO_HISTORY ? 1 : 0;
+  const nextPast = [...t.past.slice(-(MAX_UNDO_HISTORY - 1)), t.map];
   let nextSavedPastLen = t.savedPastLength;
   if (nextSavedPastLen !== undefined) {
     if (t.past.length < nextSavedPastLen) {

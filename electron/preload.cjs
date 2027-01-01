@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getAppInfo: () => ipcRenderer.invoke('app:getInfo'),
   getLanguageSetting: () => ipcRenderer.invoke('settings:getLanguage'),
   setLanguageSetting: setting => ipcRenderer.invoke('settings:setLanguage', setting),
+  getAutoSaveSetting: () => ipcRenderer.invoke('settings:getAutoSave'),
+  setAutoSaveSetting: enabled => ipcRenderer.invoke('settings:setAutoSave', enabled),
   getInitialFile: () => ipcRenderer.invoke('app:getInitialFile'),
   onOpenFile: callback => {
     const listener = (_event, payload) => callback(payload);
